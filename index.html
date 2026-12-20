@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#123b32">
+<title>ERIVAN LOTAÇÃO | Agendamento</title>
+<style>
+:root{--green:#123b32;--green2:#1d6a50;--cream:#f6f5ef;--ink:#17231f;--muted:#65736d;--line:#dce4de}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--green);color:white;padding:30px 20px 26px;text-align:center}
+.logo{font-size:13px;letter-spacing:.16em;text-transform:uppercase;opacity:.85}
+h1{margin:8px 0 4px;font-size:clamp(27px,6vw,38px);letter-spacing:.02em}
+header p{margin:0;color:#d8e8df}
+main{max-width:720px;margin:22px auto;padding:0 14px 40px}
+.card{background:white;border:1px solid var(--line);border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 5px 18px #173b2b0b}
+h2{font-size:19px;margin:0 0 14px}
+.price{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid #edf1ed}
+.price:last-child{border:0}.price strong{white-space:nowrap;color:var(--green2)}
+label{display:block;font-weight:650;font-size:14px;margin:13px 0 6px}
+input,select,textarea{width:100%;padding:12px 13px;border:1px solid #cbd6ce;border-radius:10px;font:inherit;background:white;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid #8ab9a1;border-color:var(--green2)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+button{border:0;border-radius:12px;padding:14px 18px;font:700 16px inherit;cursor:pointer;width:100%;background:var(--green2);color:white;margin-top:17px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.pix{background:#f0f7f2;border-radius:12px;padding:14px;overflow-wrap:anywhere}
+.small{font-size:13px;color:var(--muted)}
+.notice{font-size:13px;color:var(--muted);margin-top:12px}
+#status{margin-top:12px;font-weight:600;white-space:pre-line}
+footer{text-align:center;color:var(--muted);font-size:13px;padding:12px}
+@media(max-width:520px){.grid{grid-template-columns:1fr}.card{padding:17px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Agendamento de viagens</div>
+  <h1>ERIVAN LOTAÇÃO</h1>
+  <p>Reserve sua viagem com antecedência</p>
+</header>
+<main>
+  <section class="card">
+    <h2>Rotas e preços</h2>
+    <div id="routePrices"></div>
+    <p class="small">Cada rota está disponível nos dois sentidos. Os valores são por viagem, conforme a opção selecionada.</p>
+  </section>
+
+  <section class="card">
+    <h2>Solicitar agendamento</h2>
+    <form id="booking">
+      <label for="name">Nome do passageiro</label>
+      <input id="name" required autocomplete="name" placeholder="Seu nome">
+      <div class="grid">
+        <div><label for="phone">Telefone/WhatsApp</label><input id="phone" required inputmode="tel" placeholder="Seu telefone"></div>
+        <div><label for="date">Data da viagem</label><input id="date" type="date" required></div>
+      </div>
+      <label for="time">Horário desejado</label>
+      <input id="time" type="time" required>
+      <label for="route">Escolha a rota (ida ou volta)</label>
+      <select id="route" required>
+        <option value="">Selecione uma rota</option>
+      </select>
+      <label for="details">Endereço ou ponto de referência (se necessário)</label>
+      <textarea id="details" rows="2" placeholder="Informe detalhes para o embarque"></textarea>
+      <button type="submit">Enviar pedido pelo WhatsApp</button>
+      <p class="notice">O agendamento só fica confirmado depois que o motorista responder pelo WhatsApp.</p>
+      <div id="status" role="status"></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Pagamento via Pix</h2>
+    <div class="pix">
+      <div class="small">Chave Pix (telefone)</div>
+      <strong id="pixkey">84998942555</strong>
+      <button type="button" id="copy">Copiar chave Pix</button>
+      <div id="copyStatus" class="small" aria-live="polite"></div>
+    </div>
+    <p class="notice">Confira o nome do favorecido no aplicativo do seu banco antes de concluir o Pix. Envie o comprovante ao motorista pelo WhatsApp. O pagamento não é verificado automaticamente nesta página.</p>
+  </section>
+  <section class="card">
+    <h2>Fale com o motorista</h2>
+    <p>WhatsApp: <strong>(84) 98653-4542</strong></p>
+    <a href="https://wa.me/5584986534542" style="color:#1d6a50;font-weight:700">Conversar pelo WhatsApp</a>
+  </section>
+</main>
+<footer>ERIVAN LOTAÇÃO · Página de solicitação de viagens</footer>
+<script>
+// Cadastro único por trecho: o sistema cria automaticamente ida e volta.
+const baseRoutes = [
+ {from:'Sítio Formigueiro',to:'São Paulo do Potengi',price:'15,00'},
+ {from:'Sítio Cotovelo',to:'Barcelona',price:'7,00'},
+ {from:'Sítio Cotovelo',to:'São Paulo do Potengi',price:'15,00'},
+ {from:'Barcelona',to:'São Paulo do Potengi',detail:'saindo da Rodoviária',price:'8,00'},
+ {from:'Barcelona',to:'São Paulo do Potengi',detail:'buscar na residência',price:'10,00'}
+];
+const allRoutes = baseRoutes.flatMap(r => [
+ {label:`${r.from} → ${r.to}${r.detail ? ` (${r.detail})` : ''}`, price:r.price},
+ {label:`${r.to} → ${r.from}${r.detail ? ` (${r.detail})` : ''}`, price:r.price}
+]);
+const routeSelect=document.getElementById('route');
+const routePrices=document.getElementById('routePrices');
+allRoutes.forEach(r => {
+ const option=document.createElement('option');
+ option.value=`${r.label}|${r.price}`;
+ option.textContent=`${r.label} — R$ ${r.price}`;
+ routeSelect.appendChild(option);
+ const line=document.createElement('div');
+ line.className='price';
+ const name=document.createElement('span'); name.textContent=r.label;
+ const price=document.createElement('strong'); price.textContent=`R$ ${r.price}`;
+ line.append(name,price); routePrices.appendChild(line);
+});
+const dateInput=document.getElementById('date');
+const today=new Date(); const localDate=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+dateInput.min=localDate;
+document.getElementById('booking').addEventListener('submit',function(e){
+ e.preventDefault();
+ const route=document.getElementById('route').value.split('|');
+ const msg=[
+ 'Olá, Erivan! Quero solicitar uma viagem.',
+ 'Nome: '+document.getElementById('name').value.trim(),
+ 'Telefone: '+document.getElementById('phone').value.trim(),
+ 'Rota: '+route[0],
+ 'Valor informado: R$ '+route[1],
+ 'Data: '+document.getElementById('date').value,
+ 'Horário desejado: '+document.getElementById('time').value,
+ 'Embarque/referência: '+(document.getElementById('details').value.trim()||'Não informado')
+ ].join('\n');
+ document.getElementById('status').textContent='Abrindo o WhatsApp para enviar seu pedido. Aguarde a confirmação do motorista.';
+ window.open('https://wa.me/5584986534542?text='+encodeURIComponent(msg),'_blank','noopener');
+});
+document.getElementById('copy').addEventListener('click',async()=>{
+ const s=document.getElementById('copyStatus');
+ try{await navigator.clipboard.writeText('84998942555');s.textContent='Chave Pix copiada.'}
+ catch(e){s.textContent='Copie a chave manualmente: 84998942555'}
+});
+</script>
+</body>
+</html>
