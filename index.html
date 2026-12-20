@@ -4,136 +4,121 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#123b32">
-<title>ERIVAN LOTAÇÃO | Agendamento</title>
+<title>Mobilidade Urbana | Região Potengi</title>
 <style>
-:root{--green:#123b32;--green2:#1d6a50;--cream:#f6f5ef;--ink:#17231f;--muted:#65736d;--line:#dce4de}
-*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-header{background:var(--green);color:white;padding:30px 20px 26px;text-align:center}
-.logo{font-size:13px;letter-spacing:.16em;text-transform:uppercase;opacity:.85}
-h1{margin:8px 0 4px;font-size:clamp(27px,6vw,38px);letter-spacing:.02em}
-header p{margin:0;color:#d8e8df}
-main{max-width:720px;margin:22px auto;padding:0 14px 40px}
-.card{background:white;border:1px solid var(--line);border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 5px 18px #173b2b0b}
-h2{font-size:19px;margin:0 0 14px}
-.price{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid #edf1ed}
-.price:last-child{border:0}.price strong{white-space:nowrap;color:var(--green2)}
-label{display:block;font-weight:650;font-size:14px;margin:13px 0 6px}
-input,select,textarea{width:100%;padding:12px 13px;border:1px solid #cbd6ce;border-radius:10px;font:inherit;background:white;color:var(--ink)}
-input:focus,select:focus,textarea:focus{outline:2px solid #8ab9a1;border-color:var(--green2)}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
-button{border:0;border-radius:12px;padding:14px 18px;font:700 16px inherit;cursor:pointer;width:100%;background:var(--green2);color:white;margin-top:17px}
-button:disabled{opacity:.5;cursor:not-allowed}
-.pix{background:#f0f7f2;border-radius:12px;padding:14px;overflow-wrap:anywhere}
-.small{font-size:13px;color:var(--muted)}
-.notice{font-size:13px;color:var(--muted);margin-top:12px}
-#status{margin-top:12px;font-weight:600;white-space:pre-line}
-footer{text-align:center;color:var(--muted);font-size:13px;padding:12px}
-@media(max-width:520px){.grid{grid-template-columns:1fr}.card{padding:17px}}
+:root{--green:#123b32;--green2:#1d6652;--lime:#d9f36a;--bg:#f3f6f4;--ink:#17231f;--muted:#66756e;--line:#dce5df;--white:#fff;--orange:#f2a541}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:linear-gradient(135deg,var(--green),#1c5c49);color:white;padding:22px 18px 26px;border-radius:0 0 24px 24px}
+.top{max-width:960px;margin:auto}.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border-radius:15px;background:var(--lime);color:var(--green);display:grid;place-items:center;font-size:24px;font-weight:900}.brand h1{font-size:20px;line-height:1.1;margin:0}.brand p{margin:4px 0 0;color:#d6e6df;font-size:12px}.hero{margin-top:22px}.hero h2{font-size:25px;margin:0 0 5px}.hero p{margin:0;color:#d6e6df}
+main{max-width:960px;margin:0 auto;padding:16px 14px 90px}.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 16px}.tab{border:1px solid var(--line);background:white;border-radius:12px;padding:12px 6px;font-weight:700;color:var(--green);cursor:pointer}.tab.active{background:var(--green);color:white;border-color:var(--green)}
+.card{background:white;border:1px solid var(--line);border-radius:18px;padding:17px;margin-bottom:14px;box-shadow:0 3px 12px #173b2b0a}.card h3{margin:0 0 12px;font-size:17px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{margin-bottom:12px}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}.field input,.field select{width:100%;padding:12px;border:1px solid var(--line);border-radius:11px;background:white;color:var(--ink);font:inherit}.btn{border:0;background:var(--green2);color:white;padding:13px 16px;border-radius:12px;font-weight:800;font:inherit;cursor:pointer;width:100%}.btn.secondary{background:#eaf1ed;color:var(--green)}.btn.warn{background:#fff3df;color:#80500e}.price{font-size:30px;font-weight:900;color:var(--green);margin:4px 0}.pill{display:inline-block;border-radius:999px;padding:5px 9px;background:#eaf4ed;color:#1c654e;font-size:12px;font-weight:800}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.route{border-top:1px solid var(--line);padding:12px 0}.route:first-of-type{border-top:0}.route strong{display:block}.hidden{display:none!important}.notice{background:#fff7e8;border:1px solid #f2dfb9;border-radius:12px;padding:12px;color:#72521d;font-size:13px}.success{background:#eaf6ef;border-color:#c8e5d1;color:#205d3e}.item{padding:12px 0;border-top:1px solid var(--line)}.item:first-child{border-top:0}.item small{display:block;color:var(--muted);margin-top:3px}.status{font-size:12px;font-weight:800;color:#82540d;background:#fff2d8;padding:4px 8px;border-radius:999px}.empty{color:var(--muted);text-align:center;padding:16px 4px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
+@media(max-width:560px){.grid{grid-template-columns:1fr}.hero h2{font-size:22px}.card{padding:14px}}
 </style>
 </head>
 <body>
-<header>
-  <div class="logo">Agendamento de viagens</div>
-  <h1>ERIVAN LOTAÇÃO</h1>
-  <p>Reserve sua viagem com antecedência</p>
-</header>
+<header><div class="top">
+ <div class="brand"><div class="logo">MU</div><div><h1>MOBILIDADE URBANA</h1><p>São Paulo do Potengi e Região Potengi – RN</p></div></div>
+ <div class="hero"><h2>Sua região em movimento.</h2><p>Conectando passageiros e profissionais de transporte.</p></div>
+</div></header>
 <main>
-  <section class="card">
-    <h2>Rotas e preços</h2>
-    <div id="routePrices"></div>
-    <p class="small">Cada rota está disponível nos dois sentidos. Os valores são por viagem, conforme a opção selecionada.</p>
-  </section>
+ <nav class="tabs" aria-label="Áreas do aplicativo">
+  <button class="tab active" data-tab="passageiro">Passageiro</button>
+  <button class="tab" data-tab="motorista">Motorista</button>
+  <button class="tab" data-tab="admin">Administração</button>
+ </nav>
 
-  <section class="card">
-    <h2>Solicitar agendamento</h2>
-    <form id="booking">
-      <label for="name">Nome do passageiro</label>
-      <input id="name" required autocomplete="name" placeholder="Seu nome">
-      <div class="grid">
-        <div><label for="phone">Telefone/WhatsApp</label><input id="phone" required inputmode="tel" placeholder="Seu telefone"></div>
-        <div><label for="date">Data da viagem</label><input id="date" type="date" required></div>
-      </div>
-      <label for="time">Horário desejado</label>
-      <input id="time" type="time" required>
-      <label for="route">Escolha a rota (ida ou volta)</label>
-      <select id="route" required>
-        <option value="">Selecione uma rota</option>
-      </select>
-      <label for="details">Endereço ou ponto de referência (se necessário)</label>
-      <textarea id="details" rows="2" placeholder="Informe detalhes para o embarque"></textarea>
-      <button type="submit">Enviar pedido pelo WhatsApp</button>
-      <p class="notice">O agendamento só fica confirmado depois que o motorista responder pelo WhatsApp.</p>
-      <div id="status" role="status"></div>
-    </form>
-  </section>
+ <section id="passageiro">
+  <div class="card">
+   <h3>Solicitar uma viagem</h3>
+   <div class="field"><label for="pname">Seu nome</label><input id="pname" placeholder="Digite seu nome"></div>
+   <div class="grid">
+    <div class="field"><label for="origin">Local de saída</label><input id="origin" placeholder="Ex.: Centro, São Paulo do Potengi"></div>
+    <div class="field"><label for="destination">Destino</label><input id="destination" placeholder="Ex.: Barcelona"></div>
+   </div>
+   <div class="grid">
+    <div class="field"><label for="transport">Tipo de transporte</label><select id="transport"><option>Carro</option><option>Mototáxi</option><option>Lotação</option></select></div>
+    <div class="field"><label for="distance">Distância estimada (km)</label><input id="distance" type="number" min="0.1" step="0.1" placeholder="Ex.: 8"></div>
+   </div>
+   <div class="field"><label for="payment">Forma de pagamento</label><select id="payment"><option>Dinheiro</option><option>Pix diretamente ao motorista</option></select></div>
+   <div class="row"><div><span class="muted">Estimativa da corrida</span><div class="price" id="estimate">R$ 0,00</div></div><span class="pill">R$ 2,50/km</span></div>
+   <p class="muted" style="font-size:12px">Rotas com preço fixo cadastrado usam o valor da rota. Nos demais trajetos, o cálculo é distância × R$ 2,50.</p>
+   <button class="btn" id="requestRide">Solicitar viagem</button>
+   <p id="requestMsg" class="notice hidden" style="margin-bottom:0"></p>
+  </div>
+  <div class="card"><h3>Rotas com preço fixo</h3><div id="passengerRoutes"></div></div>
+  <div class="notice">A localização em tempo real e o envio de pedidos para vários motoristas serão ativados após conectar o aplicativo a um serviço de banco de dados e mapas.</div>
+ </section>
 
-  <section class="card">
-    <h2>Pagamento via Pix</h2>
-    <div class="pix">
-      <div class="small">Chave Pix (telefone)</div>
-      <strong id="pixkey">84998942555</strong>
-      <button type="button" id="copy">Copiar chave Pix</button>
-      <div id="copyStatus" class="small" aria-live="polite"></div>
-    </div>
-    <p class="notice">Confira o nome do favorecido no aplicativo do seu banco antes de concluir o Pix. Envie o comprovante ao motorista pelo WhatsApp. O pagamento não é verificado automaticamente nesta página.</p>
-  </section>
-  <section class="card">
-    <h2>Fale com o motorista</h2>
-    <p>WhatsApp: <strong>(84) 98653-4542</strong></p>
-    <a href="https://wa.me/5584986534542" style="color:#1d6a50;font-weight:700">Conversar pelo WhatsApp</a>
-  </section>
+ <section id="motorista" class="hidden">
+  <div class="card">
+   <h3>Cadastro de motorista</h3>
+   <p class="muted">Preencha seus dados. O administrador precisará aprovar seu cadastro antes de você receber corridas.</p>
+   <div class="field"><label for="dname">Nome completo</label><input id="dname" placeholder="Nome completo"></div>
+   <div class="grid">
+    <div class="field"><label for="dphone">Telefone / WhatsApp</label><input id="dphone" placeholder="(84) 99999-9999"></div>
+    <div class="field"><label for="dtype">Tipo de transporte</label><select id="dtype"><option>Carro</option><option>Mototáxi</option><option>Lotação</option></select></div>
+   </div>
+   <div class="grid">
+    <div class="field"><label for="dvehicle">Modelo do veículo</label><input id="dvehicle" placeholder="Ex.: Uno, Honda CG"></div>
+    <div class="field"><label for="dplate">Placa</label><input id="dplate" placeholder="ABC1D23"></div>
+   </div>
+   <div class="field"><label for="dcpf">CPF</label><input id="dcpf" placeholder="Somente para cadastro privado"></div>
+   <button class="btn" id="applyDriver">Enviar cadastro para aprovação</button>
+   <p id="driverMsg" class="notice hidden" style="margin-bottom:0"></p>
+  </div>
+  <div class="card"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div></div>
+ </section>
+
+ <section id="admin" class="hidden">
+  <div class="notice">Demonstração local: este painel ainda não possui senha nem banco de dados compartilhado. Antes de publicar para uso real, será necessário proteger o acesso do administrador.</div>
+  <div class="card">
+   <h3>Tarifa por distância</h3>
+   <div class="row"><div><div class="muted">Carros, mototáxis e lotações</div><div class="price">R$ 2,50/km</div></div><span class="pill">Tarifa igual</span></div>
+   <p class="muted" style="font-size:12px">Valor inicial definido para o projeto. A tarifa poderá ser alterada pelo administrador na versão conectada.</p>
+  </div>
+  <div class="card">
+   <h3>Cadastrar preço fixo por rota</h3>
+   <div class="grid">
+    <div class="field"><label for="rfrom">Origem</label><input id="rfrom" placeholder="Ex.: São Paulo do Potengi"></div>
+    <div class="field"><label for="rto">Destino</label><input id="rto" placeholder="Ex.: Barcelona"></div>
+   </div>
+   <div class="field"><label for="rprice">Preço fixo (R$)</label><input id="rprice" type="number" min="0" step="0.50" placeholder="Ex.: 15,00"></div>
+   <button class="btn" id="addRoute">Adicionar rota</button>
+   <div id="adminRoutes" style="margin-top:12px"></div>
+  </div>
+  <div class="card">
+   <h3>Motoristas aguardando aprovação</h3>
+   <div id="pendingDrivers" class="empty">Nenhum cadastro pendente.</div>
+  </div>
+  <div class="card">
+   <h3>Solicitações registradas neste aparelho</h3>
+   <div id="rides" class="empty">Nenhuma solicitação registrada.</div>
+  </div>
+ </section>
+ <footer>Mobilidade Urbana • Protótipo inicial • Região Potengi – RN</footer>
 </main>
-<footer>ERIVAN LOTAÇÃO · Página de solicitação de viagens</footer>
 <script>
-// Cadastro único por trecho: o sistema cria automaticamente ida e volta.
-const baseRoutes = [
- {from:'Sítio Formigueiro',to:'São Paulo do Potengi',price:'15,00'},
- {from:'Sítio Cotovelo',to:'Barcelona',price:'7,00'},
- {from:'Sítio Cotovelo',to:'São Paulo do Potengi',price:'15,00'},
- {from:'Barcelona',to:'São Paulo do Potengi',detail:'saindo da Rodoviária',price:'8,00'},
- {from:'Barcelona',to:'São Paulo do Potengi',detail:'buscar na residência',price:'10,00'}
-];
-const allRoutes = baseRoutes.flatMap(r => [
- {label:`${r.from} → ${r.to}${r.detail ? ` (${r.detail})` : ''}`, price:r.price},
- {label:`${r.to} → ${r.from}${r.detail ? ` (${r.detail})` : ''}`, price:r.price}
-]);
-const routeSelect=document.getElementById('route');
-const routePrices=document.getElementById('routePrices');
-allRoutes.forEach(r => {
- const option=document.createElement('option');
- option.value=`${r.label}|${r.price}`;
- option.textContent=`${r.label} — R$ ${r.price}`;
- routeSelect.appendChild(option);
- const line=document.createElement('div');
- line.className='price';
- const name=document.createElement('span'); name.textContent=r.label;
- const price=document.createElement('strong'); price.textContent=`R$ ${r.price}`;
- line.append(name,price); routePrices.appendChild(line);
-});
-const dateInput=document.getElementById('date');
-const today=new Date(); const localDate=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
-dateInput.min=localDate;
-document.getElementById('booking').addEventListener('submit',function(e){
- e.preventDefault();
- const route=document.getElementById('route').value.split('|');
- const msg=[
- 'Olá, Erivan! Quero solicitar uma viagem.',
- 'Nome: '+document.getElementById('name').value.trim(),
- 'Telefone: '+document.getElementById('phone').value.trim(),
- 'Rota: '+route[0],
- 'Valor informado: R$ '+route[1],
- 'Data: '+document.getElementById('date').value,
- 'Horário desejado: '+document.getElementById('time').value,
- 'Embarque/referência: '+(document.getElementById('details').value.trim()||'Não informado')
- ].join('\n');
- document.getElementById('status').textContent='Abrindo o WhatsApp para enviar seu pedido. Aguarde a confirmação do motorista.';
- window.open('https://wa.me/5584986534542?text='+encodeURIComponent(msg),'_blank','noopener');
-});
-document.getElementById('copy').addEventListener('click',async()=>{
- const s=document.getElementById('copyStatus');
- try{await navigator.clipboard.writeText('84998942555');s.textContent='Chave Pix copiada.'}
- catch(e){s.textContent='Copie a chave manualmente: 84998942555'}
-});
+const KEY='mu_potengi_v1';
+const initial={routes:[],drivers:[],rides:[]};
+let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
+function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function routeMatch(a,b){return db.routes.find(r=>(r.from.toLowerCase()===a.trim().toLowerCase()&&r.to.toLowerCase()===b.trim().toLowerCase())||(r.from.toLowerCase()===b.trim().toLowerCase()&&r.to.toLowerCase()===a.trim().toLowerCase()))}
+function estimate(){const a=document.getElementById('origin').value,b=document.getElementById('destination').value,km=Number(document.getElementById('distance').value||0),r=routeMatch(a,b);return r?Number(r.price):km*2.5}
+function updateEstimate(){document.getElementById('estimate').textContent=money(estimate())}
+document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===btn));['passageiro','motorista','admin'].forEach(id=>document.getElementById(id).classList.toggle('hidden',id!==btn.dataset.tab));render()}));
+['origin','destination','distance'].forEach(id=>document.getElementById(id).addEventListener('input',updateEstimate));
+document.getElementById('requestRide').onclick=()=>{const name=document.getElementById('pname').value.trim(),from=document.getElementById('origin').value.trim(),to=document.getElementById('destination').value.trim(),km=Number(document.getElementById('distance').value||0);if(!name||!from||!to){alert('Informe seu nome, local de saída e destino.');return}if(!routeMatch(from,to)&&km<=0){alert('Informe a distância estimada em quilômetros.');return}const r=routeMatch(from,to);db.rides.unshift({id:Date.now(),name,from,to,type:document.getElementById('transport').value,km,price:estimate(),payment:document.getElementById('payment').value,status:'Aguardando motorista',date:new Date().toLocaleString('pt-BR')});save();const m=document.getElementById('requestMsg');m.textContent='Solicitação registrada neste aparelho. Na versão conectada, ela será enviada aos motoristas aprovados.';m.classList.remove('hidden');};
+document.getElementById('applyDriver').onclick=()=>{const name=dname.value.trim(),phone=dphone.value.trim(),vehicle=dvehicle.value.trim(),plate=dplate.value.trim();if(!name||!phone){alert('Informe nome e telefone.');return}db.drivers.unshift({id:Date.now(),name,phone,type:dtype.value,vehicle,plate,cpf:dcpf.value.trim(),status:'Pendente'});save();driverMsg.textContent='Cadastro enviado para análise. Você ainda não está habilitado a receber corridas.';driverMsg.classList.remove('hidden')};
+document.getElementById('addRoute').onclick=()=>{const from=rfrom.value.trim(),to=rto.value.trim(),price=Number(rprice.value);if(!from||!to||price<=0){alert('Preencha origem, destino e preço válido.');return}db.routes.push({id:Date.now(),from,to,price});rfrom.value='';rto.value='';rprice.value='';save()};
+function render(){const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><strong>${money(r.price)}</strong></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';document.getElementById('passengerRoutes').innerHTML=routeHtml;document.getElementById('adminRoutes').innerHTML=routeHtml;
+document.getElementById('pendingDrivers').innerHTML=db.drivers.filter(d=>d.status==='Pendente').map(d=>`<div class="item"><div class="row"><strong>${esc(d.name)}</strong><span class="status">Pendente</span></div><small>${esc(d.type)} • ${esc(d.phone)} • ${esc(d.vehicle||'Veículo não informado')} • ${esc(d.plate||'Sem placa')}</small><button class="btn" style="margin-top:9px" onclick="approve(${d.id})">Aprovar motorista</button></div>`).join('')||'<div class="empty">Nenhum cadastro pendente.</div>';
+document.getElementById('driverStatus').innerHTML=db.drivers.length?db.drivers.map(d=>`<div class="item"><strong>${esc(d.name)}</strong><small>${esc(d.type)} • ${esc(d.phone)} • Status: ${esc(d.status)}</small></div>`).join(''):'Nenhum cadastro enviado neste aparelho.';
+document.getElementById('rides').innerHTML=db.rides.map(r=>`<div class="item"><div class="row"><strong>${esc(r.from)} → ${esc(r.to)}</strong><span class="status">${esc(r.status)}</span></div><small>${esc(r.name)} • ${esc(r.type)} • ${money(r.price)} • ${esc(r.payment)} • ${esc(r.date)}</small></div>`).join('')||'<div class="empty">Nenhuma solicitação registrada.</div>';
+updateEstimate()}
+function approve(id){const d=db.drivers.find(x=>x.id===id);if(d)d.status='Aprovado';save()}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+render();
 </script>
-</body>
-</html>
+</body></html>
