@@ -91,7 +91,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <button class="btn" id="applyDriver">Enviar cadastro para aprovação</button>
 <p id="driverMsg" class="notice hidden" style="margin-bottom:0"></p>
 </div>
-<div class="card" id="cardStatus"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><button class="btn" id="ativarAvisos" style="margin-top:10px;display:none;background:#1d6652">Ativar avisos</button><p id="avisoMsg" class="muted" style="font-size:12px;margin:6px 0 0"></p><div id="onlineStatus" class="statusbox hidden"></div><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p><button class="btn secondary" id="btnSair" style="margin-top:10px">Sair</button></div>
+<div class="card" id="cardStatus"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><button class="btn" id="ativarAvisos" style="margin-top:10px;display:none;background:#1d6652">Ativar avisos</button><p id="avisoMsg" class="muted" style="font-size:12px;margin:6px 0 0"></p><div id="onlineStatus" class="statusbox hidden"></div><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p><div class="field" style="margin-top:12px"><label for="dfotoPerfil">Sua foto de perfil</label><input id="dfotoPerfil" type="file" accept="image/*"><button class="btn secondary" id="btnSalvarFoto" style="margin-top:8px">Salvar minha foto</button></div><button class="btn secondary" id="btnSair" style="margin-top:10px">Sair</button></div>
 <div class="card hidden" id="cardMapaCorrida">
 <h3>Mapa da corrida</h3>
 <div id="mapaCorrida" style="height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line)"></div>
@@ -200,6 +200,18 @@ if(geoSend)clearInterval(geoSend);geoSend=null;
 document.getElementById('loginSenha').value='';
 mostrarApp(false);
 }
+document.getElementById('btnSalvarFoto').onclick=async()=>{
+const f=document.getElementById('dfotoPerfil').files[0];
+if(!f){alert('Escolha uma foto primeiro.');return}
+if(!sb||!myDriver){alert('Entre como motorista para enviar sua foto.');return}
+const btn=document.getElementById('btnSalvarFoto');btn.disabled=true;btn.textContent='Enviando...';
+const url=await enviarFotoMotorista(f,'motoristas');
+if(!url){btn.disabled=false;btn.textContent='Salvar minha foto';alert('Não consegui enviar a foto agora. Tente de novo.');return}
+const {error}=await sb.from('motoristas').update({foto_url:url}).eq('id',myDriver.id);
+btn.disabled=false;btn.textContent='Salvar minha foto';
+if(error){alert('Não consegui salvar a foto agora.');return}
+myDriver.foto_url=url;renderDriver();
+};
 document.getElementById('btnSair').onclick=sair;
 let motoristaPendente=null;
 async function acharMotorista(ident){
