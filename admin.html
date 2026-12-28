@@ -33,7 +33,7 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 </div>
 </section>
 <section id="admin" class="hidden">
-<div class="notice">Painel protegido por senha. Os dados ficam salvos neste aparelho (localStorage) e ainda não são compartilhados entre aparelhos.</div>
+<div class="notice">Painel protegido por senha. Os dados ficam salvos no banco (Supabase) e aparecem em todos os aparelhos.</div>
 <div class="card">
 <h3>Tarifas</h3>
 <div class="row"><div><div class="muted">Carro</div><div class="price">R$ 3,00/km</div></div></div>
@@ -56,31 +56,69 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 <div id="pendingDrivers" class="empty">Nenhum cadastro pendente.</div>
 </div>
 <div class="card">
-<h3>Solicitações registradas neste aparelho</h3>
+<h3>Motoristas aprovados</h3>
+<div id="approvedDrivers" class="empty">Nenhum motorista aprovado.</div>
+</div>
+<div class="card">
+<h3>Solicitações de corrida</h3>
 <div id="rides" class="empty">Nenhuma solicitação registrada.</div>
 </div>
 </section>
 <footer>Mobilidade Urbana • Protótipo inicial • Região Potengi – RN</footer>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const ADMIN_PASS='290701';
+const SUPA_URL='https://bxdhwbyiwzujctclywvo.supabase.co';
+const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4ZGh3Ynlpd3p1amN0Y2x5d3ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3OTQ2OTcsImV4cCI6MjExMzM3MDY5N30.wkNc4cQuCe3Glt0-zG_9Uyx4aMeU7OEbVHH3XXGXk1Y';
+const sb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(SUPA_URL,SUPA_KEY):null;
 const KEY='mu_potengi_v1';
 const initial={routes:[],drivers:[],rides:[]};
 let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
-function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+let motoristas=[],pedidos=[];
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const gate=document.getElementById('gate'),admin=document.getElementById('admin');
-function openAdmin(){gate.classList.add('hidden');admin.classList.remove('hidden');render()}
+function openAdmin(){gate.classList.add('hidden');admin.classList.remove('hidden');loadAll()}
 if(sessionStorage.getItem('mu_admin_ok')==='1'){openAdmin()}
 document.getElementById('enterAdmin').onclick=()=>{const v=document.getElementById('adminPass').value;if(v===ADMIN_PASS){sessionStorage.setItem('mu_admin_ok','1');document.getElementById('gateMsg').classList.add('hidden');openAdmin()}else{const m=document.getElementById('gateMsg');m.textContent='Senha incorreta. Tente novamente.';m.classList.remove('hidden')}};
 document.getElementById('adminPass').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('enterAdmin').click()});
-document.getElementById('addRoute').onclick=()=>{const from=rfrom.value.trim(),to=rto.value.trim(),price=Number(rprice.value);if(!from||!to||price<=0){alert('Preencha origem, destino e preço válido.');return}db.routes.push({id:Date.now(),from,to,price});rfrom.value='';rto.value='';rprice.value='';save()};
-function render(){const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><strong>${money(r.price)}</strong></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';document.getElementById('adminRoutes').innerHTML=routeHtml;
-document.getElementById('pendingDrivers').innerHTML=db.drivers.filter(d=>d.status==='Pendente').map(d=>`<div class="item"><div class="row"><strong>${esc(d.name)}</strong><span class="status">Pendente</span></div><small>${esc(d.type)} • ${esc(d.phone)} • ${esc(d.vehicle||'Veículo não informado')} • ${esc(d.plate||'Sem placa')}</small><button class="btn" style="margin-top:9px" onclick="approve(${d.id})">Aprovar motorista</button></div>`).join('')||'<div class="empty">Nenhum cadastro pendente.</div>';
-document.getElementById('rides').innerHTML=db.rides.map(r=>`<div class="item"><div class="row"><strong>${esc(r.from)} → ${esc(r.to)}</strong><span class="status">${esc(r.status)}</span></div><small>${esc(r.name)} • ${esc(r.type)} • ${money(r.price)} • ${esc(r.payment)} • ${esc(r.date)}</small></div>`).join('')||'<div class="empty">Nenhuma solicitação registrada.</div>'}
-function approve(id){const d=db.drivers.find(x=>x.id===id);if(d)d.status='Aprovado';save()}
+document.getElementById('addRoute').onclick=async()=>{
+const from=document.getElementById('rfrom').value.trim(),to=document.getElementById('rto').value.trim(),price=Number(document.getElementById('rprice').value);
+if(!from||!to||price<=0){alert('Preencha origem, destino e preço válido.');return}
+if(sb){const {error}=await sb.from('rotas').insert({origem:from,destino:to,preco:price});if(error){alert('Não consegui salvar a rota agora. Tente de novo.');return}}
+else{db.routes.push({id:Date.now(),from,to,price});localStorage.setItem(KEY,JSON.stringify(db))}
+document.getElementById('rfrom').value='';document.getElementById('rto').value='';document.getElementById('rprice').value='';
+loadAll();
+};
+async function loadAll(){
+if(!sb){render();return}
+const [m,p,r]=await Promise.all([
+sb.from('motoristas').select('*').order('criado_em',{ascending:false}),
+sb.from('pedidos').select('*').order('criado_em',{ascending:false}).limit(50),
+sb.from('rotas').select('*').order('criado_em',{ascending:true})
+]);
+if(!m.error&&m.data)motoristas=m.data;
+if(!p.error&&p.data)pedidos=p.data;
+if(!r.error&&r.data){db.routes=r.data.map(x=>({id:x.id,from:x.origem,to:x.destino,price:Number(x.preco)}));localStorage.setItem(KEY,JSON.stringify(db))}
+render();
+}
+function render(){
+const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><strong>${money(r.price)}</strong></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';
+document.getElementById('adminRoutes').innerHTML=routeHtml;
+const pend=motoristas.filter(d=>!d.ativo),aprov=motoristas.filter(d=>d.ativo);
+document.getElementById('pendingDrivers').innerHTML=pend.map(d=>`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">Pendente</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: <strong>${esc(d.pix||'não informada')}</strong></small><button class="btn" style="margin-top:9px" onclick="approve('${d.id}')">Aprovar motorista</button></div>`).join('')||'<div class="empty">Nenhum cadastro pendente.</div>';
+document.getElementById('approvedDrivers').innerHTML=aprov.map(d=>`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">Aprovado</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: <strong>${esc(d.pix||'não informada')}</strong></small></div>`).join('')||'<div class="empty">Nenhum motorista aprovado.</div>';
+document.getElementById('rides').innerHTML=pedidos.map(r=>`<div class="item"><div class="row"><strong>${esc(r.origem)} → ${esc(r.destino)}</strong><span class="status">${esc(r.status)}</span></div><small>${esc(r.passageiro)} • ${esc(r.tipo_servico)} • ${money(r.valor)}${r.km?' • '+String(r.km).replace('.',',')+' km':''} • ${esc((r.criado_em||'').slice(0,16).replace('T',' '))}</small></div>`).join('')||'<div class="empty">Nenhuma solicitação registrada.</div>';
+}
+async function approve(id){
+if(!sb)return;
+const {error}=await sb.from('motoristas').update({ativo:true}).eq('id',id);
+if(error){alert('Não consegui aprovar agora. Tente de novo.');return}
+loadAll();
+}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 render();
+if(sb){sb.channel('admin-live').on('postgres_changes',{event:'*',schema:'public',table:'pedidos'},()=>loadAll()).on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>loadAll()).subscribe()}
 </script>
 </body>
 </html>
