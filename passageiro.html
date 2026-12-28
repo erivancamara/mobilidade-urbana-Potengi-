@@ -36,8 +36,8 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 <div class="field"><label for="distance">Distância estimada (km)</label><input id="distance" type="number" min="0.1" step="0.1" placeholder="Ex.: 8"></div>
 </div>
 <div class="field"><label for="payment">Forma de pagamento</label><select id="payment"><option>Dinheiro</option><option>Pix diretamente ao motorista</option></select></div>
-<div class="row"><div><span class="muted">Estimativa da corrida</span><div class="price" id="estimate">R$ 0,00</div></div><span class="pill">R$ 2,50/km</span></div>
-<p class="muted" style="font-size:12px">Rotas com preço fixo cadastrado usam o valor da rota. Nos demais trajetos, o cálculo é distância × R$ 2,50.</p>
+<div class="row"><div><span class="muted">Estimativa da corrida</span><div class="price" id="estimate">R$ 0,00</div></div><span class="pill" id="ratePill">R$ 3,00/km</span></div>
+<p class="muted" style="font-size:12px">Rotas com preço fixo cadastrado usam o valor da rota. Nos demais trajetos, o cálculo é distância × valor por km do tipo de transporte: carro R$ 3,00, mototáxi R$ 1,50 e lotação R$ 2,50.</p>
 <button class="btn" id="requestRide">Solicitar viagem</button>
 <p id="requestMsg" class="notice hidden" style="margin-bottom:0"></p>
 </div>
@@ -48,14 +48,17 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 </main>
 <script>
 const KEY='mu_potengi_v1';
+const RATES={'Carro':3.00,'Mototáxi':1.50,'Lotação':2.50};
 const initial={routes:[],drivers:[],rides:[]};
 let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function rateFor(t){return RATES[t]!==undefined?RATES[t]:RATES['Carro']}
 function routeMatch(a,b){return db.routes.find(r=>(r.from.toLowerCase()===a.trim().toLowerCase()&&r.to.toLowerCase()===b.trim().toLowerCase())||(r.from.toLowerCase()===b.trim().toLowerCase()&&r.to.toLowerCase()===a.trim().toLowerCase()))}
-function estimate(){const a=document.getElementById('origin').value,b=document.getElementById('destination').value,km=Number(document.getElementById('distance').value||0),r=routeMatch(a,b);return r?Number(r.price):km*2.5}
-function updateEstimate(){document.getElementById('estimate').textContent=money(estimate())}
-['origin','destination','distance'].forEach(id=>document.getElementById(id).addEventListener('input',updateEstimate));
+function estimate(){const a=document.getElementById('origin').value,b=document.getElementById('destination').value,km=Number(document.getElementById('distance').value||0),r=routeMatch(a,b);return r?Number(r.price):km*rateFor(document.getElementById('transport').value)}
+function updateEstimate(){document.getElementById('estimate').textContent=money(estimate());document.getElementById('ratePill').textContent=money(rateFor(document.getElementById('transport').value))+'/km'}
+['origin','destination','distance','transport'].forEach(id=>document.getElementById(id).addEventListener('input',updateEstimate));
+document.getElementById('transport').addEventListener('change',updateEstimate);
 document.getElementById('requestRide').onclick=()=>{const name=document.getElementById('pname').value.trim(),from=document.getElementById('origin').value.trim(),to=document.getElementById('destination').value.trim(),km=Number(document.getElementById('distance').value||0);if(!name||!from||!to){alert('Informe seu nome, local de saída e destino.');return}if(!routeMatch(from,to)&&km<=0){alert('Informe a distância estimada em quilômetros.');return}const r=routeMatch(from,to);db.rides.unshift({id:Date.now(),name,from,to,type:document.getElementById('transport').value,km,price:estimate(),payment:document.getElementById('payment').value,status:'Aguardando motorista',date:new Date().toLocaleString('pt-BR')});save();const m=document.getElementById('requestMsg');m.textContent='Solicitação registrada neste aparelho. Na versão conectada, ela será enviada aos motoristas aprovados.';m.classList.remove('hidden');};
 function render(){const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><strong>${money(r.price)}</strong></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';document.getElementById('passengerRoutes').innerHTML=routeHtml;updateEstimate()}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
