@@ -111,7 +111,9 @@ function renderPedidos(){
 const el=document.getElementById('rideRequests');
 if(!pedidos.length){el.innerHTML='Nenhum pedido no momento.';return}
 const meu=myDriver?myDriver.id:null;
-el.innerHTML=pedidos.map(p=>{
+const visiveis=pedidos.filter(p=>p.status==='pendente'||(p.status==='aceito'&&meu&&p.motorista_id===meu));
+if(!visiveis.length){el.innerHTML='Nenhum pedido no momento.';return}
+el.innerHTML=visiveis.map(p=>{
 const aceito=p.status==='aceito',minha=aceito&&meu&&p.motorista_id===meu,bloqueado=myDriver&&myDriver.ativo&&!emDia(myDriver);
 return `<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${aceito?(minha?'Sua corrida':'Aceita'):'Disponível'}</span></div><small>${esc(p.passageiro)} • ${esc(p.tipo_servico)} • ${money(p.valor)}${p.km?' • '+String(p.km).replace('.',',')+' km':''}</small>${aceito?(minha?'<small>Você aceitou este pedido. Combine o pagamento pela sua chave Pix.</small>':''):(bloqueado?'<small style="color:#b3261e;font-weight:700">Bloqueado: regularize a mensalidade para aceitar corridas.</small>':`<button class="btn" style="margin-top:9px" onclick="aceitar('${p.id}')">Aceitar corrida</button>`)}</div>`;
 }).join('');
@@ -120,8 +122,9 @@ async function aceitar(id){
 if(!myDriver){alert('Envie seu cadastro de motorista primeiro.');return}
 if(myDriver.ativo&&!emDia(myDriver)){alert('Sua mensalidade está em atraso. Regularize com o administrador para aceitar corridas.');return}
 if(!sb)return;
-const {error}=await sb.from('pedidos').update({status:'aceito',motorista_id:myDriver.id}).eq('id',id).eq('status','pendente');
+const {data,error}=await sb.from('pedidos').update({status:'aceito',motorista_id:myDriver.id}).eq('id',id).eq('status','pendente').select();
 if(error){alert('Não consegui aceitar agora. Tente de novo.');return}
+if(!data||!data.length){alert('Outro motorista já aceitou esta corrida.');loadPedidos();return}
 loadPedidos();
 }
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
