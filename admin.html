@@ -57,6 +57,7 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 </div>
 <div class="card">
 <h3>Motoristas aprovados</h3>
+<div id="mensalidadeResumo" class="muted" style="font-size:12px;margin-bottom:8px"></div>
 <div id="approvedDrivers" class="empty">Nenhum motorista aprovado.</div>
 </div>
 <div class="card">
@@ -77,6 +78,13 @@ const initial={routes:[],drivers:[],rides:[]};
 let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
 let motoristas=[],pedidos=[];
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const MENSALIDADE={Carro:50,'Mototáxi':30};
+const mensalidadeDe=t=>MENSALIDADE[t]||null;
+const mesAtual=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const mesLabel=m=>{if(!m)return '';const p=String(m).split('-');return p[1]+'/'+p[0]};
+const emDia=d=>d.mensalidade_paga_ate===mesAtual();
+const valorMens=d=>d.mensalidade!=null?Number(d.mensalidade):mensalidadeDe(d.tipo_servico);
+const mensLabel=d=>{const v=valorMens(d);return v==null?'a definir':money(v)+' por mês'};
 const gate=document.getElementById('gate'),admin=document.getElementById('admin');
 function openAdmin(){gate.classList.add('hidden');admin.classList.remove('hidden');loadAll()}
 if(sessionStorage.getItem('mu_admin_ok')==='1'){openAdmin()}
@@ -106,8 +114,10 @@ function render(){
 const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><div style="display:flex;align-items:center;gap:10px"><strong>${money(r.price)}</strong><button class="btn warn" style="width:auto;padding:8px 12px" onclick="deleteRoute('${r.id}')">Apagar</button></div></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';
 document.getElementById('adminRoutes').innerHTML=routeHtml;
 const pend=motoristas.filter(d=>!d.ativo),aprov=motoristas.filter(d=>d.ativo);
-document.getElementById('pendingDrivers').innerHTML=pend.map(d=>`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">Pendente</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: <strong>${esc(d.pix||'não informada')}</strong></small><button class="btn" style="margin-top:9px" onclick="approve('${d.id}')">Aprovar motorista</button></div>`).join('')||'<div class="empty">Nenhum cadastro pendente.</div>';
-document.getElementById('approvedDrivers').innerHTML=aprov.map(d=>`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">Aprovado</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: <strong>${esc(d.pix||'não informada')}</strong></small></div>`).join('')||'<div class="empty">Nenhum motorista aprovado.</div>';
+document.getElementById('pendingDrivers').innerHTML=pend.map(d=>`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">Pendente</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: <strong>${esc(d.pix||'não informada')}</strong></small><small>Mensalidade: ${mensLabel(d)}</small><button class="btn" style="margin-top:9px" onclick="approve('${d.id}')">Aprovar motorista</button></div>`).join('')||'<div class="empty">Nenhum cadastro pendente.</div>';
+document.getElementById('approvedDrivers').innerHTML=aprov.map(d=>{const pago=emDia(d);return `<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">${pago?'Em dia':'Bloqueado'}</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: <strong>${esc(d.pix||'não informada')}</strong></small><small>Mensalidade: ${mensLabel(d)} • ${pago?'paga em '+mesLabel(d.mensalidade_paga_ate):'mês '+mesLabel(mesAtual())+' em atraso'}</small>${pago?`<button class="btn" style="margin-top:9px;background:#6b7280" onclick="marcarMensalidade('${d.id}',null)">Desmarcar pagamento</button>`:`<button class="btn" style="margin-top:9px" onclick="marcarMensalidade('${d.id}','${mesAtual()}')">Marcar mensalidade paga</button>`}</div>`}).join('')||'<div class="empty">Nenhum motorista aprovado.</div>';
+const totalMens=aprov.reduce((s,d)=>s+(valorMens(d)||0),0),recebido=aprov.filter(emDia).reduce((s,d)=>s+(valorMens(d)||0),0),bloq=aprov.filter(d=>!emDia(d)).length;
+document.getElementById('mensalidadeResumo').textContent=aprov.length?`Mensalidade de ${mesLabel(mesAtual())}: ${money(recebido)} recebido de ${money(totalMens)} • ${bloq} bloqueado(s)` : '';
 document.getElementById('rides').innerHTML=pedidos.map(r=>`<div class="item"><div class="row"><strong>${esc(r.origem)} → ${esc(r.destino)}</strong><span class="status">${esc(r.status)}</span></div><small>${esc(r.passageiro)} • ${esc(r.tipo_servico)} • ${money(r.valor)}${r.km?' • '+String(r.km).replace('.',',')+' km':''} • ${esc((r.criado_em||'').slice(0,16).replace('T',' '))}</small></div>`).join('')||'<div class="empty">Nenhuma solicitação registrada.</div>';
 }
 async function deleteRoute(id){
@@ -116,9 +126,17 @@ if(sb){const {error}=await sb.from('rotas').delete().eq('id',id);if(error){alert
 else{db.routes=db.routes.filter(r=>String(r.id)!==String(id));localStorage.setItem(KEY,JSON.stringify(db))}
 loadAll();
 }
+async function marcarMensalidade(id,mes){
+if(!sb)return;
+const {error}=await sb.from('motoristas').update({mensalidade_paga_ate:mes}).eq('id',id);
+if(error){alert('Não consegui registrar o pagamento agora. Tente de novo.');return}
+loadAll();
+}
 async function approve(id){
 if(!sb)return;
-const {error}=await sb.from('motoristas').update({ativo:true}).eq('id',id);
+const d=motoristas.find(x=>String(x.id)===String(id)),upd={ativo:true};
+if(d&&d.mensalidade==null){const v=mensalidadeDe(d.tipo_servico);if(v!=null)upd.mensalidade=v}
+const {error}=await sb.from('motoristas').update(upd).eq('id',id);
 if(error){alert('Não consegui aprovar agora. Tente de novo.');return}
 loadAll();
 }
