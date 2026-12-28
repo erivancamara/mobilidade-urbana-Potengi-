@@ -22,6 +22,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 @media(max-width:560px){.grid{grid-template-columns:1fr}.hero h2{font-size:22px}.card{padding:14px}}
 .alerta{background:#fee2e2;border:2px solid #dc2626;color:#7f1d1d;border-radius:12px;padding:12px;margin:10px 0;font-size:14px;line-height:1.4}.alerta .al{margin-top:6px}.alerta .al strong{text-transform:uppercase}
 </style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body>
 <header><div class="top">
@@ -52,12 +53,17 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <p id="requestMsg" class="notice hidden" style="margin-bottom:0"></p>
 </div>
 <div class="card"><h3>Rotas com preço fixo</h3><div id="passengerRoutes"></div></div>
-<div class="notice">Seu pedido é enviado pela internet aos motoristas cadastrados e aparece no celular deles na hora. A localização em tempo real ainda não está ativa.</div>
+<div class="card"><h3>Motoristas online agora</h3>
+<div id="mapaMotoristas" style="height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line)"></div>
+<div id="motoristasLista" class="empty">Nenhum motorista online com localização no momento.</div>
+</div>
+<div class="notice">Seu pedido é enviado pela internet aos motoristas cadastrados e aparece no celular deles na hora. Os motoristas online aparecem no mapa com a localização em tempo real.</div>
 </section>
 <footer>Mobilidade Urbana • Protótipo inicial • Região Potengi – RN</footer>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const SUPA_URL='https://bxdhwbyiwzujctclywvo.supabase.co';
 const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4ZGh3Ynlpd3p1amN0Y2x5d3ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3OTQ2OTcsImV4cCI6MjExMzM3MDY5N30.wkNc4cQuCe3Glt0-zG_9Uyx4aMeU7OEbVHH3XXGXk1Y';
@@ -107,6 +113,39 @@ function render(){const routeHtml=db.routes.length?db.routes.map(r=>`<div class=
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 render();
 loadRoutes();
+
+let mapa=null,marcadores={};
+function initMapa(){
+ if(!window.L||mapa)return;
+ mapa=L.map('mapaMotoristas',{scrollWheelZoom:false}).setView([-5.895,-35.628],12);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(mapa);
+}
+function haQuanto(iso){const s=Math.max(0,Math.round((Date.now()-new Date(iso).getTime())/1000));if(s<60)return 'agora';const m=Math.round(s/60);return 'há '+m+' min'}
+async function loadMotoristas(){
+ if(!sb)return;
+ const {data,error}=await sb.from('motoristas').select('id,nome,tipo_servico,veiculo,placa,lat,lng,atualizado_em,online,ativo').eq('online',true).eq('ativo',true).not('lat','is',null);
+ if(error||!data)return;
+ renderMotoristas(data);
+}
+function renderMotoristas(list){
+ const agora=Date.now();
+ const validos=list.filter(d=>d.lat!=null&&d.lng!=null&&d.atualizado_em&&(agora-new Date(d.atualizado_em).getTime())<180000);
+ const el=document.getElementById('motoristasLista');
+ if(!validos.length){el.innerHTML='Nenhum motorista online com localização no momento.';if(mapa){Object.keys(marcadores).forEach(k=>{mapa.removeLayer(marcadores[k]);delete marcadores[k]})}return}
+ el.innerHTML=validos.map(d=>`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">Online</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.veiculo||'Veículo não informado')}${d.placa?' • '+esc(d.placa):''} • localização ${haQuanto(d.atualizado_em)}</small></div>`).join('');
+ if(!mapa)return;
+ const ids=validos.map(d=>d.id);
+ Object.keys(marcadores).forEach(k=>{if(!ids.includes(k)){mapa.removeLayer(marcadores[k]);delete marcadores[k]}});
+ validos.forEach(d=>{
+  const txt=`<strong>${esc(d.nome)}</strong><br>${esc(d.tipo_servico||'')} • ${esc(d.veiculo||'')}<br>Localização ${haQuanto(d.atualizado_em)}`;
+  if(marcadores[d.id]){marcadores[d.id].setLatLng([d.lat,d.lng]).setPopupContent(txt)}
+  else{marcadores[d.id]=L.marker([d.lat,d.lng]).addTo(mapa).bindPopup(txt)}
+ });
+}
+initMapa();
+loadMotoristas();
+setInterval(loadMotoristas,15000);
+if(sb){sb.channel('motoristas-live').on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>loadMotoristas()).subscribe()}
 
 async function loadAlertas(){
  if(!sb)return;
