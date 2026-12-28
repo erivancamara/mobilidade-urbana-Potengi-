@@ -370,6 +370,18 @@ const {data}=await sb.from('motoristas').select('online,ativo,mensalidade_paga_a
 if(data){myDriver.online=data.online;myDriver.ativo=data.ativo;myDriver.mensalidade_paga_ate=data.mensalidade_paga_ate}
 }catch(e){}
 }
+const KEEPALIVE_WAV='data:audio/wav;base64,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';
+let keepAliveEl=null;
+function iniciarKeepAlive(){
+try{
+if(keepAliveEl){if(keepAliveEl.paused)keepAliveEl.play().catch(()=>{});return}
+const a=document.createElement('audio');
+a.src=KEEPALIVE_WAV;a.loop=true;a.volume=1;a.setAttribute('playsinline','');a.style.display='none';
+document.body.appendChild(a);keepAliveEl=a;
+a.play().catch(()=>{});
+}catch(e){}
+}
+function pararKeepAlive(){try{if(keepAliveEl){keepAliveEl.pause();keepAliveEl.remove();keepAliveEl=null}}catch(e){}}
 const AVISOS_KEY='mu_avisos_ativados';
 let avisosSalvos=false;try{avisosSalvos=localStorage.getItem(AVISOS_KEY)==='1'}catch(e){}
 function avisosProntos(){
@@ -398,7 +410,7 @@ b.style.display='block';
 if(tb)tb.style.display='block';
 const temNotif=('Notification' in window);
 const audioOk=!!audioCtx&&audioCtx.state==='running';
-if(temNotif&&Notification.permission==='granted'&&audioOk){b.textContent='Avisos ativados ✓';b.style.background='#6b7280';m.textContent='Som, vibração e notificação ligados para pedido novo. '+textoEstadoAvisos()}
+if(temNotif&&Notification.permission==='granted'&&audioOk){b.textContent='Avisos ativados ✓';b.style.background='#6b7280';m.textContent='Som, vibração e notificação ligados para pedido novo, inclusive com o app em segundo plano. '+textoEstadoAvisos()}
 else if(temNotif&&Notification.permission==='denied'){b.textContent='Avisos bloqueados no navegador';b.style.background='#6b7280';m.textContent='O navegador bloqueou as notificações. O som e a vibração continuam funcionando com a página aberta. '+textoEstadoAvisos()}
 else if(avisosSalvos&&temNotif&&Notification.permission==='granted'){b.textContent='Toque para religar o som';b.style.background='#1d6652';m.textContent='Os avisos continuam ativados. Toque em qualquer lugar da tela para religar o som dos pedidos. '+textoEstadoAvisos()}
 else{b.textContent='Ativar avisos';b.style.background='#1d6652';m.textContent='Toque para ligar o som, a vibração e a notificação de pedido novo. '+textoEstadoAvisos()}
@@ -416,6 +428,7 @@ if('Notification' in window&&Notification.permission==='default'){await Notifica
 }catch(e){}
 unlockAudio();
 try{if(('Notification' in window)&&Notification.permission==='granted'){avisosSalvos=true;localStorage.setItem(AVISOS_KEY,'1')}}catch(e){}
+iniciarKeepAlive();
 tocarAlerta();vibrarAlerta();
 atualizarBotaoAvisos();
 }
@@ -425,7 +438,7 @@ await ativarAvisosAgora();
 notificarPedido({id:'teste-'+Date.now(),origem:'Teste',destino:'Teste',passageiro:'Teste de aviso',tipo_servico:'',valor:0});
 const m=document.getElementById('avisoMsg');if(m)m.textContent='Teste enviado. '+textoEstadoAvisos();
 };
-if(avisosSalvos){try{unlockAudio()}catch(e){}}
+if(avisosSalvos){try{unlockAudio();iniciarKeepAlive()}catch(e){}}
 document.addEventListener('click',unlockAudio,{passive:true});
 document.addEventListener('touchstart',unlockAudio,{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(audioCtx&&audioCtx.state==='suspended'){try{audioCtx.resume()}catch(e){}}atualizarBotaoAvisos()}});
@@ -505,7 +518,7 @@ if(!window.__geoListeners){
 window.__geoListeners=true;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&myDriver&&myDriver.online){if(geoLast)enviarLocalizacao(geoLast);if(!geoDenied)geoForcar()}});
 window.addEventListener('focus',()=>{if(geoLast&&myDriver&&myDriver.online)enviarLocalizacao(geoLast)});
-setInterval(()=>{if(myDriver&&myDriver.online)loadPedidos()},20000);
+setInterval(()=>{if(myDriver&&myDriver.online)loadPedidos()},10000);
 }
 }
 function stopGeo(){
@@ -687,7 +700,13 @@ function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 mostrarApp(localStorage.getItem(LOGADO_KEY)==='1'&&!!localStorage.getItem('mu_driver_id'));
 renderDriver();
 loadMyDriver();
-if(sb){sb.channel('pedidos-motorista').on('postgres_changes',{event:'*',schema:'public',table:'pedidos'},async (payload)=>{if(payload&&payload.eventType==='INSERT'){await refreshDriverForAlert();alertarPedido(payload.new)}loadPedidos()}).on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>loadMyDriver()).subscribe()}
+let pedidosCanal=null;
+function assinarPedidos(){
+if(!sb)return;
+try{if(pedidosCanal){sb.removeChannel(pedidosCanal);pedidosCanal=null}}catch(e){}
+pedidosCanal=sb.channel('pedidos-motorista').on('postgres_changes',{event:'*',schema:'public',table:'pedidos'},async (payload)=>{if(payload&&payload.eventType==='INSERT'){await refreshDriverForAlert();alertarPedido(payload.new)}loadPedidos()}).on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>loadMyDriver()).subscribe();
+}
+assinarPedidos();
 
 async function loadAlertas(){
  if(!sb)return;
@@ -704,7 +723,14 @@ function renderAlertas(list){
 }
 if(intentTimer)clearInterval(intentTimer);
 intentTimer=setInterval(()=>{if(intentOn()&&myDriver&&myDriver.ativo&&!myDriver.online)reassertOnline('a verificação periódica viu o status desligado')},10000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&sb&&myDriver){loadMyDriver()}});
+document.addEventListener('visibilitychange',()=>{
+if(document.visibilityState==='visible'){
+if(avisosSalvos){try{unlockAudio();iniciarKeepAlive()}catch(e){}}
+if(sb&&myDriver){loadMyDriver();loadPedidos()}
+if(sb&&(!pedidosCanal||pedidosCanal.state!=='joined'))assinarPedidos();
+atualizarBotaoAvisos();
+}
+});
 loadAlertas();
 if(sb){sb.channel('alertas-live').on('postgres_changes',{event:'*',schema:'public',table:'alertas'},()=>loadAlertas()).subscribe()}
 
