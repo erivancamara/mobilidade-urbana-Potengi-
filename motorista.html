@@ -48,7 +48,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <button class="btn" id="applyDriver">Enviar cadastro para aprovação</button>
 <p id="driverMsg" class="notice hidden" style="margin-bottom:0"></p>
 </div>
-<div class="card"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div></div>
+<div class="card"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p></div>
 <div class="card"><h3>Pedidos de corrida</h3><p class="muted" style="margin-top:0">Os pedidos feitos pelos passageiros aparecem aqui na hora. Toque em Aceitar para ficar com a corrida.</p><div id="rideRequests" class="empty">Nenhum pedido no momento.</div></div>
 </section>
 <footer>Mobilidade Urbana • Protótipo inicial • Região Potengi – RN</footer>
@@ -93,15 +93,28 @@ async function loadMyDriver(){
 const id=localStorage.getItem('mu_driver_id');
 if(!sb||!id)return;
 const {data}=await sb.from('motoristas').select('*').eq('id',id).maybeSingle();
-if(data){myDriver=data;renderDriver();loadPedidos()}
+if(data){myDriver=data;if(data.ativo&&!data.online){sb.from('motoristas').update({online:true}).eq('id',data.id).then(()=>{myDriver.online=true;renderDriver();loadPedidos()})}renderDriver();loadPedidos()}
 }
 function renderDriver(){
 if(myDriver){
 const d=myDriver,st=d.ativo?(emDia(d)?'Aprovado':'Bloqueado'):'Pendente';
+const btnOn=document.getElementById('toggleOnline');
+btnOn.style.display=d.ativo?'block':'none';
+btnOn.textContent=d.online?'Ficar offline':'Ficar online';
+btnOn.style.background=d.online?'#6b7280':'';
+document.getElementById('onlineMsg').textContent=d.ativo?(d.online?'Você está online: os pedidos aparecem aqui.':'Você está offline: os pedidos não aparecem para você.'):'';
 document.getElementById('driverStatus').innerHTML=`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">${esc(st)}</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: ${esc(d.pix||'não informada')}</small><small>${esc(mensalidadeTexto(d))}</small>${d.ativo&&!emDia(d)?'<small style="color:#b3261e;font-weight:700">Mensalidade do mês em atraso: você não pode aceitar corridas até regularizar com o administrador.</small>':''}</div>`;
 return}
 document.getElementById('driverStatus').innerHTML=db.drivers.length?db.drivers.map(d=>`<div class="item"><strong>${esc(d.name)}</strong><small>${esc(d.type)} • ${esc(d.phone)} • Status: ${esc(d.status)}</small></div>`).join(''):'Nenhum cadastro enviado neste aparelho.';
 }
+async function setOnline(v){
+if(!sb||!myDriver)return;
+const {error}=await sb.from('motoristas').update({online:v}).eq('id',myDriver.id);
+if(error){alert('Não consegui mudar seu status agora. Tente de novo.');return}
+myDriver.online=v;renderDriver();loadPedidos();
+}
+document.getElementById('toggleOnline').onclick=()=>{if(myDriver)setOnline(!myDriver.online)};
+window.addEventListener('beforeunload',()=>{if(sb&&myDriver&&myDriver.online){sb.from('motoristas').update({online:false}).eq('id',myDriver.id)}});
 async function loadPedidos(){
 if(!sb)return;
 const {data,error}=await sb.from('pedidos').select('*').in('status',['pendente','aceito']).order('criado_em',{ascending:false}).limit(30);
@@ -111,8 +124,8 @@ function renderPedidos(){
 const el=document.getElementById('rideRequests');
 if(!pedidos.length){el.innerHTML='Nenhum pedido no momento.';return}
 const meu=myDriver?myDriver.id:null;
-const visiveis=pedidos.filter(p=>p.status==='pendente'||(p.status==='aceito'&&meu&&p.motorista_id===meu));
-if(!visiveis.length){el.innerHTML='Nenhum pedido no momento.';return}
+const online=myDriver&&myDriver.online;const visiveis=pedidos.filter(p=>(p.status==='pendente'&&online)||(p.status==='aceito'&&meu&&p.motorista_id===meu));
+if(!visiveis.length){el.innerHTML=myDriver&&!myDriver.online?'Você está offline. Fique online para ver os pedidos.':'Nenhum pedido no momento.';return}
 el.innerHTML=visiveis.map(p=>{
 const aceito=p.status==='aceito',minha=aceito&&meu&&p.motorista_id===meu,bloqueado=myDriver&&myDriver.ativo&&!emDia(myDriver);
 return `<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${aceito?(minha?'Sua corrida':'Aceita'):'Disponível'}</span></div><small>${esc(p.passageiro)} • ${esc(p.tipo_servico)} • ${money(p.valor)}${p.km?' • '+String(p.km).replace('.',',')+' km':''}</small>${aceito?(minha?'<small>Você aceitou este pedido. Combine o pagamento pela sua chave Pix.</small>':''):(bloqueado?'<small style="color:#b3261e;font-weight:700">Bloqueado: regularize a mensalidade para aceitar corridas.</small>':`<button class="btn" style="margin-top:9px" onclick="aceitar('${p.id}')">Aceitar corrida</button>`)}</div>`;
@@ -130,7 +143,7 @@ loadPedidos();
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 renderDriver();
 loadMyDriver();
-if(sb){sb.channel('pedidos-motorista').on('postgres_changes',{event:'*',schema:'public',table:'pedidos'},()=>loadPedidos()).subscribe()}
+if(sb){sb.channel('pedidos-motorista').on('postgres_changes',{event:'*',schema:'public',table:'pedidos'},()=>loadPedidos()).on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>loadMyDriver()).subscribe()}
 </script>
 </body>
 </html>
