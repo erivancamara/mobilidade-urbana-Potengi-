@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#123b32">
+<title>Administração | Mobilidade Urbana</title>
+<style>
+:root{--green:#123b32;--green2:#1d6652;--lime:#d9f36a;--bg:#f3f6f4;--ink:#17231f;--muted:#66756e;--line:#dce5df;--white:#fff;--orange:#f2a541}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:linear-gradient(135deg,var(--green),#1c5c49);color:white;padding:22px 18px 26px;border-radius:0 0 24px 24px}
+.top{max-width:960px;margin:auto}.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border-radius:15px;background:var(--lime);color:var(--green);display:grid;place-items:center;font-size:24px;font-weight:900}.brand h1{font-size:20px;line-height:1.1;margin:0}.brand p{margin:4px 0 0;color:#d6e6df;font-size:12px}.hero{margin-top:22px}.hero h2{font-size:25px;margin:0 0 5px}.hero p{margin:0;color:#d6e6df}
+main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
+.back{display:inline-block;margin:0 0 14px;color:var(--green);font-weight:700;text-decoration:none;font-size:14px}
+.card{background:white;border:1px solid var(--line);border-radius:18px;padding:17px;margin-bottom:14px;box-shadow:0 3px 12px #173b2b0a}.card h3{margin:0 0 12px;font-size:17px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{margin-bottom:12px}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}.field input,.field select{width:100%;padding:12px;border:1px solid var(--line);border-radius:11px;background:white;color:var(--ink);font:inherit}.btn{border:0;background:var(--green2);color:white;padding:13px 16px;border-radius:12px;font-weight:800;font:inherit;cursor:pointer;width:100%}.btn.secondary{background:#eaf1ed;color:var(--green)}.btn.warn{background:#fff3df;color:#80500e}.price{font-size:30px;font-weight:900;color:var(--green);margin:4px 0}.pill{display:inline-block;border-radius:999px;padding:5px 9px;background:#eaf4ed;color:#1c654e;font-size:12px;font-weight:800}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.route{border-top:1px solid var(--line);padding:12px 0}.route:first-of-type{border-top:0}.route strong{display:block}.hidden{display:none!important}.notice{background:#fff7e8;border:1px solid #f2dfb9;border-radius:12px;padding:12px;color:#72521d;font-size:13px}.success{background:#eaf6ef;border-color:#c8e5d1;color:#205d3e}.item{padding:12px 0;border-top:1px solid var(--line)}.item:first-child{border-top:0}.item small{display:block;color:var(--muted);margin-top:3px}.status{font-size:12px;font-weight:800;color:#82540d;background:#fff2d8;padding:4px 8px;border-radius:999px}.empty{color:var(--muted);text-align:center;padding:16px 4px}footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
+@media(max-width:560px){.grid{grid-template-columns:1fr}.hero h2{font-size:22px}.card{padding:14px}}
+</style>
+</head>
+<body>
+<header><div class="top">
+<div class="brand"><div class="logo">MU</div><div><h1>MOBILIDADE URBANA</h1><p>São Paulo do Potengi e Região Potengi – RN</p></div></div>
+<div class="hero"><h2>Administração</h2><p>Área protegida por senha.</p></div>
+</div></header>
+<main>
+<a class="back" href="index.html">‹ Trocar perfil</a>
+<section id="gate">
+<div class="card">
+<h3>Área do administrador</h3>
+<p class="muted">Digite a senha para entrar.</p>
+<div class="field"><label for="adminPass">Senha</label><input id="adminPass" type="password" placeholder="Senha" autocomplete="off"></div>
+<button class="btn" id="enterAdmin">Entrar</button>
+<p id="gateMsg" class="notice hidden" style="margin-bottom:0"></p>
+</div>
+</section>
+<section id="admin" class="hidden">
+<div class="notice">Painel protegido por senha. Os dados ficam salvos neste aparelho (localStorage) e ainda não são compartilhados entre aparelhos.</div>
+<div class="card">
+<h3>Tarifa por distância</h3>
+<div class="row"><div><div class="muted">Carros, mototáxis e lotações</div><div class="price">R$ 2,50/km</div></div><span class="pill">Tarifa igual</span></div>
+<p class="muted" style="font-size:12px">Valor inicial definido para o projeto. A tarifa poderá ser alterada pelo administrador na versão conectada.</p>
+</div>
+<div class="card">
+<h3>Cadastrar preço fixo por rota</h3>
+<div class="grid">
+<div class="field"><label for="rfrom">Origem</label><input id="rfrom" placeholder="Ex.: São Paulo do Potengi"></div>
+<div class="field"><label for="rto">Destino</label><input id="rto" placeholder="Ex.: Barcelona"></div>
+</div>
+<div class="field"><label for="rprice">Preço fixo (R$)</label><input id="rprice" type="number" min="0" step="0.50" placeholder="Ex.: 15,00"></div>
+<button class="btn" id="addRoute">Adicionar rota</button>
+<div id="adminRoutes" style="margin-top:12px"></div>
+</div>
+<div class="card">
+<h3>Motoristas aguardando aprovação</h3>
+<div id="pendingDrivers" class="empty">Nenhum cadastro pendente.</div>
+</div>
+<div class="card">
+<h3>Solicitações registradas neste aparelho</h3>
+<div id="rides" class="empty">Nenhuma solicitação registrada.</div>
+</div>
+</section>
+<footer>Mobilidade Urbana • Protótipo inicial • Região Potengi – RN</footer>
+</main>
+<script>
+const ADMIN_PASS='290701';
+const KEY='mu_potengi_v1';
+const initial={routes:[],drivers:[],rides:[]};
+let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
+function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const gate=document.getElementById('gate'),admin=document.getElementById('admin');
+function openAdmin(){gate.classList.add('hidden');admin.classList.remove('hidden');render()}
+if(sessionStorage.getItem('mu_admin_ok')==='1'){openAdmin()}
+document.getElementById('enterAdmin').onclick=()=>{const v=document.getElementById('adminPass').value;if(v===ADMIN_PASS){sessionStorage.setItem('mu_admin_ok','1');document.getElementById('gateMsg').classList.add('hidden');openAdmin()}else{const m=document.getElementById('gateMsg');m.textContent='Senha incorreta. Tente novamente.';m.classList.remove('hidden')}};
+document.getElementById('adminPass').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('enterAdmin').click()});
+document.getElementById('addRoute').onclick=()=>{const from=rfrom.value.trim(),to=rto.value.trim(),price=Number(rprice.value);if(!from||!to||price<=0){alert('Preencha origem, destino e preço válido.');return}db.routes.push({id:Date.now(),from,to,price});rfrom.value='';rto.value='';rprice.value='';save()};
+function render(){const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><strong>${money(r.price)}</strong></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';document.getElementById('adminRoutes').innerHTML=routeHtml;
+document.getElementById('pendingDrivers').innerHTML=db.drivers.filter(d=>d.status==='Pendente').map(d=>`<div class="item"><div class="row"><strong>${esc(d.name)}</strong><span class="status">Pendente</span></div><small>${esc(d.type)} • ${esc(d.phone)} • ${esc(d.vehicle||'Veículo não informado')} • ${esc(d.plate||'Sem placa')}</small><button class="btn" style="margin-top:9px" onclick="approve(${d.id})">Aprovar motorista</button></div>`).join('')||'<div class="empty">Nenhum cadastro pendente.</div>';
+document.getElementById('rides').innerHTML=db.rides.map(r=>`<div class="item"><div class="row"><strong>${esc(r.from)} → ${esc(r.to)}</strong><span class="status">${esc(r.status)}</span></div><small>${esc(r.name)} • ${esc(r.type)} • ${money(r.price)} • ${esc(r.payment)} • ${esc(r.date)}</small></div>`).join('')||'<div class="empty">Nenhuma solicitação registrada.</div>'}
+function approve(id){const d=db.drivers.find(x=>x.id===id);if(d)d.status='Aprovado';save()}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+render();
+</script>
+</body>
+</html>
