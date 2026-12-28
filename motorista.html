@@ -47,6 +47,10 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 </div></header>
 <main>
 <a class="back" href="index.html">‹ Trocar perfil</a>
+<div class="card" id="cardHoje">
+<h3>Viagens de hoje</h3>
+<div class="row"><div><div class="price" id="hojeTotal">R$ 0,00</div><small class="muted" id="hojeQtd">0 corridas</small></div><span class="pill">Hoje</span></div>
+</div>
 <div id="alertaBairro" class="alerta hidden"></div>
 <section id="motorista">
 <div class="card">
@@ -133,7 +137,7 @@ if(!sb)return;
 if(!id){if(db.drivers.length){db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));renderDriver()}return}
 const {data}=await sb.from('motoristas').select('*').eq('id',id).maybeSingle();
 if(onlineBusy)return;
-if(data){myDriver=data;renderDriver();loadPedidos();
+if(data){myDriver=data;renderDriver();loadPedidos();loadHoje();
 if(myDriver.online){startGeo();if(intentOn()&&document.getElementById('onlineStatus').classList.contains('hidden'))setStatus('Online. Sua localização está sendo enviada aos passageiros.','ok')}
 else if(intentOn()&&myDriver.ativo){reassertOnline('o banco apareceu com o status desligado')}
 }
@@ -347,7 +351,18 @@ const {data,error}=await sb.from('pedidos').select('*').in('status',['pendente',
 if(!error&&data){
 if(pedidosVistos){data.forEach(p=>{if(p.status==='pendente'&&!pedidosVistos[p.id])alertarPedido(p)})}
 pedidosVistos={};data.forEach(p=>{pedidosVistos[p.id]=true});
-pedidos=data;renderPedidos()}
+pedidos=data;renderPedidos();loadHoje()}
+}
+async function loadHoje(){
+const el=document.getElementById('hojeTotal'),q=document.getElementById('hojeQtd');
+if(!el)return;
+if(!sb||!myDriver){el.textContent=money(0);q.textContent='0 corridas';return}
+const d=new Date();d.setHours(0,0,0,0);
+const {data,error}=await sb.from('pedidos').select('valor,status').eq('motorista_id',myDriver.id).in('status',['aceito','concluido']).gte('criado_em',d.toISOString());
+if(error||!data)return;
+const total=data.reduce((s,p)=>s+Number(p.valor||0),0);
+el.textContent=money(total);
+q.textContent=data.length+(data.length===1?' corrida':' corridas');
 }
 function renderPedidos(){
 const el=document.getElementById('rideRequests');
