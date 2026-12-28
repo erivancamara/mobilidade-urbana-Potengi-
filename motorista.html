@@ -103,7 +103,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <footer>Mobilidade Urbana • Protótipo inicial • Região Potengi – RN</footer>
 </main>
 <script>
-window.addEventListener('error',function(e){try{var el=document.getElementById('loginMsg');if(el){el.textContent='Erro na pagina: '+(e.message||'falha ao carregar');el.className='notice';el.classList.remove('hidden')}}catch(x){}});
+window.addEventListener('error',function(e){try{var el=document.getElementById('loginMsg');if(el){el.textContent='Erro na pagina: '+(e.message||'falha ao carregar')+' (linha '+(e.lineno||'?')+')';el.className='notice';el.classList.remove('hidden')}}catch(x){}});
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -490,7 +490,7 @@ atualizarChat(visiveis.filter(p=>p.status==='aceito'&&meu&&p.motorista_id===meu)
 if(!visiveis.length){el.innerHTML=myDriver&&!myDriver.online?'Você está offline. Fique online para ver os pedidos.':'Nenhum pedido no momento.';return}
 el.innerHTML=visiveis.map(p=>{
 const concluida=p.status==='concluido',aceito=p.status==='aceito',minha=aceito&&meu&&p.motorista_id===meu,bloqueado=myDriver&&myDriver.ativo&&!emDia(myDriver);
-return `<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${concluida?'Concluída':aceito?(minha?'Sua corrida':'Aceita'):'Disponível'}</span></div><small>${esc(p.passageiro)} • ${esc(p.tipo_servico)} • ${money(p.valor)}${p.km?' • '+String(p.km).replace('.',',')+' km':''}</small>${idPassageiro(p)}${concluida?'<small>Corrida concluída. O passageiro já foi avisado.</small>':aceito?(minha?'<small>Você aceitou este pedido. Combine o pagamento pela sua chave Pix.</small><div style="margin-top:9px"><button class="btn" onclick="concluir('${p.id}')">Concluir corrida</button></div>':''):(bloqueado?'<small style="color:#b3261e;font-weight:700">Bloqueado: regularize a mensalidade para aceitar corridas.</small>':`<div style="display:flex;gap:8px;margin-top:9px"><button class="btn" style="flex:1" onclick="aceitar('${p.id}')">Aceitar corrida</button><button class="btn secondary" style="flex:1" onclick="recusar('${p.id}')">Não aceitar</button></div>`)}</div>`;
+return `<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${concluida?'Concluída':aceito?(minha?'Sua corrida':'Aceita'):'Disponível'}</span></div><small>${esc(p.passageiro)} • ${esc(p.tipo_servico)} • ${money(p.valor)}${p.km?' • '+String(p.km).replace('.',',')+' km':''}</small>${idPassageiro(p)}${concluida?'<small>Corrida concluída. O passageiro já foi avisado.</small>':aceito?(minha?'<small>Você aceitou este pedido. Combine o pagamento pela sua chave Pix.</small><div style="margin-top:9px"><button class="btn" onclick="concluir(\'${p.id}\')">Concluir corrida</button></div>':''):(bloqueado?'<small style="color:#b3261e;font-weight:700">Bloqueado: regularize a mensalidade para aceitar corridas.</small>':`<div style="display:flex;gap:8px;margin-top:9px"><button class="btn" style="flex:1" onclick="aceitar('${p.id}')">Aceitar corrida</button><button class="btn secondary" style="flex:1" onclick="recusar('${p.id}')">Não aceitar</button></div>`)}</div>`;
 }).join('');
 }
 async function aceitar(id){
