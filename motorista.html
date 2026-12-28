@@ -99,7 +99,7 @@ const id=localStorage.getItem('mu_driver_id');
 if(!sb)return;
 if(!id){if(db.drivers.length){db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));renderDriver()}return}
 const {data}=await sb.from('motoristas').select('*').eq('id',id).maybeSingle();
-if(data){myDriver=data;if(data.ativo&&!data.online){sb.from('motoristas').update({online:true}).eq('id',data.id).then(()=>{myDriver.online=true;renderDriver();loadPedidos()})}renderDriver();loadPedidos()}
+if(data){myDriver=data;renderDriver();loadPedidos()}
 else{localStorage.removeItem('mu_driver_id');db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));renderDriver()}
 }
 function renderDriver(){
@@ -121,7 +121,6 @@ if(error){alert('Não consegui mudar seu status agora. Tente de novo.');return}
 myDriver.online=v;renderDriver();loadPedidos();
 }
 document.getElementById('toggleOnline').onclick=()=>{if(myDriver)setOnline(!myDriver.online)};
-window.addEventListener('beforeunload',()=>{if(sb&&myDriver&&myDriver.online){sb.from('motoristas').update({online:false}).eq('id',myDriver.id)}});
 async function loadPedidos(){
 if(!sb)return;
 const {data,error}=await sb.from('pedidos').select('*').in('status',['pendente','aceito']).order('criado_em',{ascending:false}).limit(30);
