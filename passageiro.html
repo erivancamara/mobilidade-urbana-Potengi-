@@ -10,9 +10,15 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
 header{background:linear-gradient(135deg,var(--green),#1c5c49);color:white;padding:22px 18px 26px;border-radius:0 0 24px 24px}
 .top{max-width:960px;margin:auto}.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border-radius:15px;background:var(--lime);color:var(--green);display:grid;place-items:center;font-size:24px;font-weight:900}.brand h1{font-size:20px;line-height:1.1;margin:0}.brand p{margin:4px 0 0;color:#d6e6df;font-size:12px}.hero{margin-top:22px}.hero h2{font-size:25px;margin:0 0 5px}.hero p{margin:0;color:#d6e6df}
-main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
-.back{display:inline-block;margin:0 0 14px;color:var(--green);font-weight:700;text-decoration:none;font-size:14px}
-.card{background:white;border:1px solid var(--line);border-radius:18px;padding:17px;margin-bottom:14px;box-shadow:0 3px 12px #173b2b0a}.card h3{margin:0 0 12px;font-size:17px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{margin-bottom:12px}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}.field input,.field select{width:100%;padding:12px;border:1px solid var(--line);border-radius:11px;background:white;color:var(--ink);font:inherit}.field input:disabled{background:#eef2ef;color:var(--muted)}.btn{border:0;background:var(--green2);color:white;padding:13px 16px;border-radius:12px;font-weight:800;font:inherit;cursor:pointer;width:100%}.btn:disabled{opacity:.6;cursor:default}.btn.secondary{background:#eaf1ed;color:var(--green)}.btn.warn{background:#fff3df;color:#80500e}.price{font-size:30px;font-weight:900;color:var(--green);margin:4px 0}.pill{display:inline-block;border-radius:999px;padding:5px 9px;background:#eaf4ed;color:#1c654e;font-size:12px;font-weight:800}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.route{border-top:1px solid var(--line);padding:12px 0}.route:first-of-type{border-top:0}.route strong{display:block}.hidden{display:none!important}.notice{background:#fff7e8;border:1px solid #f2dfb9;border-radius:12px;padding:12px;color:#72521d;font-size:13px}.success{background:#eaf6ef;border-color:#c8e5d1;color:#205d3e}.item{padding:12px 0;border-top:1px solid var(--line)}.item:first-child{border-top:0}.item small{display:block;color:var(--muted);margin-top:3px}.status{font-size:12px;font-weight:800;color:#82540d;background:#fff2d8;padding:4px 8px;border-radius:999px}.empty{color:var(--muted);text-align:center;padding:16px 4px}footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
+main{max-width:960px;margin:0 auto;padding:16px 14px 90px}.back{display:inline-block;margin:0 0 14px;color:var(--green);font-weight:700;text-decoration:none;font-size:14px}
+.card{background:white;border:1px solid var(--line);border-radius:18px;padding:17px;margin-bottom:14px;box-shadow:0 3px 12px #173b2b0a}.card h3{margin:0 0 12px;font-size:17px}.muted{color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{margin-bottom:12px}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}.field input,.field select{width:100%;padding:12px;border:1px solid var(--line);border-radius:11px;background:white;color:var(--ink);font:inherit}.field input:disabled{background:#eef2ef;color:var(--muted)}
+.btn{border:0;background:var(--green2);color:white;padding:13px 16px;border-radius:12px;font-weight:800;font:inherit;cursor:pointer;width:100%}.btn:disabled{opacity:.6;cursor:default}.btn.secondary{background:#eaf1ed;color:var(--green)}.btn.warn{background:#fff3df;color:#80500e}
+.price{font-size:30px;font-weight:900;color:var(--green);margin:4px 0}.pill{display:inline-block;border-radius:999px;padding:5px 9px;background:#eaf4ed;color:#1c654e;font-size:12px;font-weight:800}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.route{border-top:1px solid var(--line);padding:12px 0}.route:first-of-type{border-top:0}.route strong{display:block}
+.hidden{display:none!important}.notice{background:#fff7e8;border:1px solid #f2dfb9;border-radius:12px;padding:12px;color:#72521d;font-size:13px}.success{background:#eaf6ef;border-color:#c8e5d1;color:#205d3e}
+.item{padding:12px 0;border-top:1px solid var(--line)}.item:first-child{border-top:0}.item small{display:block;color:var(--muted);margin-top:3px}.status{font-size:12px;font-weight:800;color:#82540d;background:#fff2d8;padding:4px 8px;border-radius:999px}.empty{color:var(--muted);text-align:center;padding:16px 4px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 @media(max-width:560px){.grid{grid-template-columns:1fr}.hero h2{font-size:22px}.card{padding:14px}}
 </style>
 </head>
@@ -44,11 +50,15 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 <p id="requestMsg" class="notice hidden" style="margin-bottom:0"></p>
 </div>
 <div class="card"><h3>Rotas com preço fixo</h3><div id="passengerRoutes"></div></div>
-<div class="notice">A localização em tempo real e o envio de pedidos para vários motoristas serão ativados após conectar o aplicativo a um serviço de banco de dados e mapas.</div>
+<div class="notice">Seu pedido é enviado pela internet aos motoristas cadastrados e aparece no celular deles na hora. A localização em tempo real ainda não está ativa.</div>
 </section>
 <footer>Mobilidade Urbana • Protótipo inicial • Região Potengi – RN</footer>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const SUPA_URL='https://bxdhwbyiwzujctclywvo.supabase.co';
+const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4ZGh3Ynlpd3p1amN0Y2x5d3ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3OTQ2OTcsImV4cCI6MjExMzM3MDY5N30.wkNc4cQuCe3Glt0-zG_9Uyx4aMeU7OEbVHH3XXGXk1Y';
+const sb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(SUPA_URL,SUPA_KEY):null;
 const KEY='mu_potengi_v1';
 const RATES={'Carro':3.00,'Mototáxi':1.50};
 const FIXED={'Lotação':10.00};
@@ -66,10 +76,32 @@ document.getElementById('transport').addEventListener('change',updateEstimate);
 async function geocode(q){const url='https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q='+encodeURIComponent(q);const r=await fetch(url,{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('geocode');const j=await r.json();if(!j.length)throw new Error('notfound');return {lat:Number(j[0].lat),lon:Number(j[0].lon),name:j[0].display_name}}
 async function routeKm(a,b){const url='https://router.project-osrm.org/route/v1/driving/'+a.lon+','+a.lat+';'+b.lon+','+b.lat+'?overview=false';const r=await fetch(url);if(!r.ok)throw new Error('route');const j=await r.json();if(j.code!=='Ok'||!j.routes||!j.routes.length)throw new Error('noroute');return j.routes[0].distance/1000}
 document.getElementById('calcDistance').onclick=async()=>{const from=document.getElementById('origin').value.trim(),to=document.getElementById('destination').value.trim(),msg=document.getElementById('distMsg'),btn=document.getElementById('calcDistance');if(!from||!to){msg.textContent='Informe o local de saída e o destino para calcular a distância.';msg.classList.remove('hidden');return}btn.disabled=true;btn.textContent='Calculando...';msg.textContent='Buscando os endereços e a rota...';msg.classList.remove('hidden');try{const a=await geocode(from);await new Promise(r=>setTimeout(r,1100));const b=await geocode(to);const km=await routeKm(a,b);const kmNum=(Math.round(km*10)/10).toFixed(1);const kmTxt=kmNum.replace('.',',');document.getElementById('distance').value=kmNum;updateEstimate();msg.textContent='Rota de carro: '+kmTxt+' km ('+a.name.split(',')[0]+' → '+b.name.split(',')[0]+'). Você pode ajustar o número se quiser.';msg.classList.remove('hidden')}catch(e){msg.textContent='Não consegui calcular a rota agora. Confira os endereços (inclua a cidade) ou digite a distância em km.';msg.classList.remove('hidden')}btn.disabled=false;btn.textContent='Calcular distância pela rota'};
-document.getElementById('requestRide').onclick=()=>{const name=document.getElementById('pname').value.trim(),from=document.getElementById('origin').value.trim(),to=document.getElementById('destination').value.trim(),km=Number(document.getElementById('distance').value||0),type=document.getElementById('transport').value;if(!name||!from||!to){alert('Informe seu nome, local de saída e destino.');return}if(!routeMatch(from,to)&&fixedFor(type)===null&&km<=0){alert('Informe a distância estimada em quilômetros.');return}const r=routeMatch(from,to);db.rides.unshift({id:Date.now(),name,from,to,type,km:fixedFor(type)!==null?null:km,price:estimate(),payment:document.getElementById('payment').value,status:'Aguardando motorista',date:new Date().toLocaleString('pt-BR')});save();const m=document.getElementById('requestMsg');m.textContent='Solicitação registrada neste aparelho. Na versão conectada, ela será enviada aos motoristas aprovados.';m.classList.remove('hidden');};
+document.getElementById('requestRide').onclick=async()=>{
+const name=document.getElementById('pname').value.trim(),from=document.getElementById('origin').value.trim(),to=document.getElementById('destination').value.trim(),km=Number(document.getElementById('distance').value||0),type=document.getElementById('transport').value;
+if(!name||!from||!to){alert('Informe seu nome, local de saída e destino.');return}
+if(!routeMatch(from,to)&&fixedFor(type)===null&&km<=0){alert('Informe a distância estimada em quilômetros.');return}
+const r=routeMatch(from,to),price=estimate(),payment=document.getElementById('payment').value;
+const ride={id:Date.now(),name,from,to,type,km:fixedFor(type)!==null?null:km,price,payment,status:'Aguardando motorista',date:new Date().toLocaleString('pt-BR')};
+db.rides.unshift(ride);save();
+const m=document.getElementById('requestMsg'),btn=document.getElementById('requestRide');
+m.classList.remove('success');m.textContent='Enviando sua solicitação aos motoristas...';m.classList.remove('hidden');
+if(!sb){m.textContent='Solicitação registrada neste aparelho. Sem internet, ela não foi enviada aos motoristas.';m.classList.remove('hidden');return}
+btn.disabled=true;
+const {data,error}=await sb.from('pedidos').insert({passageiro:name,origem:from,destino:to,tipo_servico:type,km:fixedFor(type)!==null?null:km,valor:price,status:'pendente'}).select().single();
+btn.disabled=false;
+if(error){m.textContent='Não consegui enviar agora. Sua solicitação ficou salva neste aparelho; tente de novo em instantes.';m.classList.remove('hidden');return}
+ride.status='Enviada aos motoristas';ride.pedidoId=data.id;save();
+m.classList.add('success');m.textContent='Solicitação enviada aos motoristas. Aguarde o contato de um deles.';m.classList.remove('hidden');
+};
+async function loadRoutes(){
+if(!sb)return;
+const {data,error}=await sb.from('rotas').select('*').order('criado_em',{ascending:true});
+if(!error&&data){db.routes=data.map(r=>({id:r.id,from:r.origem,to:r.destino,price:Number(r.preco)}));localStorage.setItem(KEY,JSON.stringify(db));render()}
+}
 function render(){const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><strong>${money(r.price)}</strong></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';document.getElementById('passengerRoutes').innerHTML=routeHtml;updateEstimate()}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 render();
+loadRoutes();
 </script>
 </body>
 </html>
