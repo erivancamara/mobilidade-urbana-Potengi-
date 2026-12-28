@@ -227,7 +227,7 @@ function pararEnvioPosicao(){
 function haQuanto(iso){const s=Math.max(0,Math.round((Date.now()-new Date(iso).getTime())/1000));if(s<60)return 'agora';const m=Math.round(s/60);return 'há '+m+' min'}
 async function loadMotoristas(){
  if(!sb)return;
- const {data,error}=await sb.from('motoristas').select('id,nome,tipo_servico,veiculo,placa,lat,lng,atualizado_em,online,ativo').eq('online',true).eq('ativo',true).not('lat','is',null);
+ const {data,error}=await sb.from('motoristas').select('id,nome,tipo_servico,veiculo,placa,lat,lng,atualizado_em,online,ativo,foto_url').eq('online',true).eq('ativo',true).not('lat','is',null);
  if(error||!data)return;
  renderMotoristas(data);
 }
@@ -239,7 +239,7 @@ function renderMotoristas(list){
  validosAtuais=validos;
  const el=document.getElementById('motoristasLista');
  if(!validos.length){el.innerHTML='Nenhum motorista online com localização no momento.';idsAnteriores='';if(mapa){Object.keys(marcadores).forEach(k=>{mapa.removeLayer(marcadores[k]);delete marcadores[k]})}return}
- el.innerHTML=validos.map(d=>`<div class="item"><div class="row"><strong>${tipoVeiculo(d)==='moto'?'\uD83C\uDFCD':'\uD83D\uDE97'} ${esc(d.nome)}</strong><span class="status">Online</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.veiculo||'Veículo não informado')}${d.placa?' • '+esc(d.placa):''}</small><small>a ${d.dist<1?Math.round(d.dist*1000)+' m':d.dist.toFixed(1).replace('.',',')+' km'} ${deQuem} • localização ${haQuanto(d.atualizado_em)}</small></div>`).join('');
+ el.innerHTML=validos.map(d=>`<div class="item"><div class="row"><div style="display:flex;align-items:center;gap:8px">${d.foto_url?`<img src="${esc(d.foto_url)}" alt="Foto do motorista" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:1px solid var(--line)">`:''}<strong>${tipoVeiculo(d)==='moto'?'\uD83C\uDFCD':'\uD83D\uDE97'} ${esc(d.nome)}</strong></div><span class="status">Online</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.veiculo||'Veículo não informado')}${d.placa?' • '+esc(d.placa):''}</small><small>a ${d.dist<1?Math.round(d.dist*1000)+' m':d.dist.toFixed(1).replace('.',',')+' km'} ${deQuem} • localização ${haQuanto(d.atualizado_em)}</small></div>`).join('');
  if(!mapa)return;
  const ids=validos.map(d=>d.id);
  Object.keys(marcadores).forEach(k=>{if(!ids.includes(k)){mapa.removeLayer(marcadores[k]);delete marcadores[k]}});
@@ -292,7 +292,7 @@ async function carregarMeuPedido(){
 }
 async function carregarMotorista(id){
  if(!sb||!id)return;
- const {data,error}=await sb.from('motoristas').select('id,nome,telefone,veiculo,placa,tipo_servico').eq('id',id).single();
+ const {data,error}=await sb.from('motoristas').select('id,nome,telefone,veiculo,placa,tipo_servico,foto_url').eq('id',id).single();
  if(!error&&data){motoristaDaCorrida=data;mostrarCorrida()}
 }
 function mostrarCorrida(){
@@ -305,7 +305,7 @@ function mostrarCorrida(){
  let html=`<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${concluida?'Corrida concluída':aceito?'Motorista aceitou':recusada?'Motorista recusou':'Aguardando motorista'}</span></div><small>${esc(p.tipo_servico||'')} • ${money(p.valor)}</small>`;
  if(recusada){html+='<small style="color:#b3261e;font-weight:700">O motorista não aceitou esta corrida. Faça um novo pedido de viagem.</small>'}
  if(concluida){html+='<small style="color:#1c654e;font-weight:700">Viagem concluída. Obrigado por viajar com a Mobilidade Urbana!</small>'}
- if((aceito||concluida)&&motoristaDaCorrida){html+=`<small>Motorista: <strong>${esc(motoristaDaCorrida.nome)}</strong>${motoristaDaCorrida.veiculo?' • '+esc(motoristaDaCorrida.veiculo):''}${motoristaDaCorrida.placa?' • '+esc(motoristaDaCorrida.placa):''}</small>`}
+ if((aceito||concluida)&&motoristaDaCorrida){html+=`${motoristaDaCorrida.foto_url?`<img src="${esc(motoristaDaCorrida.foto_url)}" alt="Foto do motorista" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:1px solid var(--line);margin:6px 0">`:""}<small>Motorista: <strong>${esc(motoristaDaCorrida.nome)}</strong>${motoristaDaCorrida.veiculo?' • '+esc(motoristaDaCorrida.veiculo):''}${motoristaDaCorrida.placa?' • '+esc(motoristaDaCorrida.placa):''}</small>`}
  html+='</div>';
  document.getElementById('corridaInfo').innerHTML=html;
  const chat=document.getElementById('chatBox');

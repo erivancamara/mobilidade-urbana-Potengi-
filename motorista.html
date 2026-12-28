@@ -86,16 +86,18 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <div class="field"><label for="dcpf">CPF</label><input id="dcpf" placeholder="Somente para cadastro privado"></div>
 <div class="field"><label for="dpix">Chave Pix (para receber o pagamento das corridas)</label><input id="dpix" placeholder="CPF, telefone, e-mail ou chave aleatória"></div>
 <div class="field"><label for="dsenha">Senha de acesso (mínimo 4 caracteres)</label><input id="dsenha" type="password" placeholder="Crie uma senha para entrar na tela do motorista"></div>
+<div class="field"><label for="dfoto">Sua foto de perfil</label><input id="dfoto" type="file" accept="image/*"></div>
+<div class="field"><label for="ddoc">Foto do documento do veículo (CRLV)</label><input id="ddoc" type="file" accept="image/*"></div>
 <button class="btn" id="applyDriver">Enviar cadastro para aprovação</button>
 <p id="driverMsg" class="notice hidden" style="margin-bottom:0"></p>
 </div>
-<div class="card"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><button class="btn" id="ativarAvisos" style="margin-top:10px;display:none;background:#1d6652">Ativar avisos</button><p id="avisoMsg" class="muted" style="font-size:12px;margin:6px 0 0"></p><div id="onlineStatus" class="statusbox hidden"></div><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p><button class="btn secondary" id="btnSair" style="margin-top:10px">Sair</button></div>
+<div class="card" id="cardStatus"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><button class="btn" id="ativarAvisos" style="margin-top:10px;display:none;background:#1d6652">Ativar avisos</button><p id="avisoMsg" class="muted" style="font-size:12px;margin:6px 0 0"></p><div id="onlineStatus" class="statusbox hidden"></div><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p><button class="btn secondary" id="btnSair" style="margin-top:10px">Sair</button></div>
 <div class="card hidden" id="cardMapaCorrida">
 <h3>Mapa da corrida</h3>
 <div id="mapaCorrida" style="height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line)"></div>
 <p id="mapaCorridaInfo" class="muted" style="font-size:12px;margin:8px 0 0"></p>
 </div>
-<div class="card"><h3>Pedidos de corrida</h3><p class="muted" style="margin-top:0">Os pedidos feitos pelos passageiros aparecem aqui na hora. Toque em Aceitar para ficar com a corrida.</p><div id="rideRequests" class="empty">Nenhum pedido no momento.</div></div>
+<div class="card" id="cardPedidos"><h3>Pedidos de corrida</h3><p class="muted" style="margin-top:0">Os pedidos feitos pelos passageiros aparecem aqui na hora. Toque em Aceitar para ficar com a corrida.</p><div id="rideRequests" class="empty">Nenhum pedido no momento.</div></div>
 <div class="card hidden" id="cardChat">
 <h3>Chat com o passageiro</h3>
 <select id="chatCorridaSel" class="hidden" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:11px;font:inherit;margin-bottom:8px"></select>
@@ -187,8 +189,9 @@ document.getElementById('cardLogin').classList.toggle('hidden',logado);
 document.getElementById('cardCriarSenha').classList.add('hidden');
 document.getElementById('cardHoje').classList.toggle('hidden',!logado);
 document.getElementById('alertaBairro').classList.toggle('hidden',!logado||!document.getElementById('alertaBairro').innerHTML);
-document.getElementById('motorista').classList.toggle('hidden',!logado);
+document.getElementById('motorista').classList.remove('hidden');
 document.getElementById('cardCadastro').classList.toggle('hidden',logado);
+if(!logado){['cardStatus','cardPedidos','cardMapaCorrida','cardChat'].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.add('hidden')})}
 }
 function sair(){
 localStorage.removeItem('mu_driver_id');localStorage.removeItem(LOGADO_KEY);
@@ -237,18 +240,34 @@ localStorage.setItem('mu_driver_id',motoristaPendente.id);localStorage.setItem(L
 motoristaPendente=null;document.getElementById('novaSenha').value='';
 mostrarApp(true);loadMyDriver();loadPedidos();loadHoje();
 };
+async function enviarFotoMotorista(file,pasta){
+if(!sb||!file)return null;
+const ext=(file.name&&file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+const caminho=pasta+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+const {error}=await sb.storage.from('fotos').upload(caminho,file,{contentType:file.type||'image/jpeg',upsert:false});
+if(error)return null;
+const {data}=sb.storage.from('fotos').getPublicUrl(caminho);
+return data&&data.publicUrl?data.publicUrl:null;
+}
 document.getElementById('applyDriver').onclick=async()=>{
 const name=document.getElementById('dname').value.trim(),phone=document.getElementById('dphone').value.trim(),vehicle=document.getElementById('dvehicle').value.trim(),plate=document.getElementById('dplate').value.trim(),cpf=document.getElementById('dcpf').value.trim(),pix=document.getElementById('dpix').value.trim(),type=document.getElementById('dtype').value,senha=document.getElementById('dsenha').value;
 if(!name||!phone){alert('Informe nome e telefone.');return}
 if(!pix){alert('Informe sua chave Pix para receber o pagamento.');return}
 if(senha.length<4){alert('Crie uma senha com pelo menos 4 caracteres.');return}
+const fotoFile=document.getElementById('dfoto').files[0],docFile=document.getElementById('ddoc').files[0];
+if(!fotoFile){alert('Envie sua foto de perfil.');return}
+if(!docFile){alert('Envie a foto do documento do veículo (CRLV).');return}
 const m=document.getElementById('driverMsg'),btn=document.getElementById('applyDriver');
 db.drivers.unshift({id:Date.now(),name,phone,type,vehicle,plate,cpf,pix,status:'Pendente'});
 localStorage.setItem(KEY,JSON.stringify(db));
 if(!sb){m.textContent='Cadastro salvo neste aparelho. Sem internet, ele não foi enviado ao administrador.';m.classList.remove('hidden');render();return}
-btn.disabled=true;m.classList.remove('success');m.textContent='Enviando cadastro...';m.classList.remove('hidden');
+btn.disabled=true;m.classList.remove('success');m.textContent='Enviando fotos e cadastro...';m.classList.remove('hidden');
+const fotoUrl=await enviarFotoMotorista(fotoFile,'motoristas');
+if(!fotoUrl){btn.disabled=false;m.textContent='Não consegui enviar sua foto agora. Confira a internet e tente de novo.';m.classList.remove('hidden');return}
+const docUrl=await enviarFotoMotorista(docFile,'documentos');
+if(!docUrl){btn.disabled=false;m.textContent='Não consegui enviar a foto do documento agora. Confira a internet e tente de novo.';m.classList.remove('hidden');return}
 const salt=novoSalt(),hash=hashSenha(senha,salt);
-const {data,error}=await sb.from('motoristas').insert({nome:name,telefone:phone,tipo_servico:type,veiculo:vehicle,placa:plate,cpf:cpf,pix:pix,ativo:false,mensalidade:mensalidadeDe(type),senha_hash:hash,senha_salt:salt}).select().single();
+const {data,error}=await sb.from('motoristas').insert({nome:name,telefone:phone,tipo_servico:type,veiculo:vehicle,placa:plate,cpf:cpf,pix:pix,ativo:false,mensalidade:mensalidadeDe(type),senha_hash:hash,senha_salt:salt,foto_url:fotoUrl,doc_url:docUrl}).select().single();
 btn.disabled=false;
 if(error){m.textContent='Não consegui enviar o cadastro agora. Tente de novo em instantes.';m.classList.remove('hidden');return}
 localStorage.setItem('mu_driver_id',data.id);localStorage.setItem(LOGADO_KEY,'1');myDriver=data;db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));
@@ -378,7 +397,7 @@ btnOn.style.display=d.ativo?'block':'none';
 btnOn.textContent=d.online?'Ficar offline':'Ficar online';
 btnOn.style.background=d.online?'#6b7280':'';
 document.getElementById('onlineMsg').textContent=d.ativo?(d.online?'Você está online: os pedidos aparecem aqui e sua localização é enviada aos passageiros.':'Você está offline: os pedidos não aparecem para você e sua localização não é enviada.'):'';
-document.getElementById('driverStatus').innerHTML=`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">${esc(st)}</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: ${esc(d.pix||'não informada')}</small><small>${esc(mensalidadeTexto(d))}</small><small>id: ${esc(d.id)} • app ${VER}</small>${d.ativo&&!emDia(d)?'<small style="color:#b3261e;font-weight:700">Mensalidade do mês em atraso: você não pode aceitar corridas até regularizar com o administrador.</small>':''}</div>`;
+document.getElementById('driverStatus').innerHTML=`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">${esc(st)}</span></div>${d.foto_url?`<img src="${esc(d.foto_url)}" alt="Sua foto" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:1px solid var(--line);margin:6px 0">`:""}<small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: ${esc(d.pix||'não informada')}</small><small>${esc(mensalidadeTexto(d))}</small><small>id: ${esc(d.id)} • app ${VER}</small>${d.ativo&&!emDia(d)?'<small style="color:#b3261e;font-weight:700">Mensalidade do mês em atraso: você não pode aceitar corridas até regularizar com o administrador.</small>':''}</div>`;
 atualizarBotaoAvisos();
 return}
 document.getElementById('driverStatus').innerHTML=db.drivers.length?db.drivers.map(d=>`<div class="item"><strong>${esc(d.name)}</strong><small>${esc(d.type)} • ${esc(d.phone)} • Status: ${esc(d.status)}</small></div>`).join(''):'Nenhum cadastro enviado neste aparelho.';
