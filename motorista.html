@@ -37,6 +37,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 .aviso-banner{position:sticky;top:0;z-index:999;background:#b3261e;color:#fff;padding:12px 14px;text-align:center;font-weight:700;font-size:14px;cursor:pointer}
 .banner-pedido{position:fixed;left:8px;right:8px;top:8px;z-index:1000;background:#1d6652;color:#fff;padding:12px 14px;border-radius:12px;text-align:center;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
 </style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body>
 <div id="avisoBanner" class="aviso-banner hidden" onclick="ativarAvisosAgora()">🔔 Toque aqui para ativar o som, a vibração e a notificação dos pedidos</div>
@@ -90,6 +91,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 </div>
 <div class="card"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><button class="btn" id="ativarAvisos" style="margin-top:10px;display:none;background:#1d6652">Ativar avisos</button><p id="avisoMsg" class="muted" style="font-size:12px;margin:6px 0 0"></p><div id="onlineStatus" class="statusbox hidden"></div><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p><button class="btn secondary" id="btnSair" style="margin-top:10px">Sair</button></div>
 <div class="card"><h3>Pedidos de corrida</h3><p class="muted" style="margin-top:0">Os pedidos feitos pelos passageiros aparecem aqui na hora. Toque em Aceitar para ficar com a corrida.</p><div id="rideRequests" class="empty">Nenhum pedido no momento.</div></div>
+<div class="card hidden" id="cardMapaCorrida">
+<h3>Mapa da corrida</h3>
+<div id="mapaCorrida" style="height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line)"></div>
+<p id="mapaCorridaInfo" class="muted" style="font-size:12px;margin:8px 0 0"></p>
+</div>
 <div class="card hidden" id="cardChat">
 <h3>Chat com o passageiro</h3>
 <select id="chatCorridaSel" class="hidden" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:11px;font:inherit;margin-bottom:8px"></select>
@@ -107,6 +113,7 @@ window.addEventListener('error',function(e){try{var el=document.getElementById('
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const SUPA_URL='https://bxdhwbyiwzujctclywvo.supabase.co';
 const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4ZGh3Ynlpd3p1amN0Y2x5d3ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3OTQ2OTcsImV4cCI6MjExMzM3MDY5N30.wkNc4cQuCe3Glt0-zG_9Uyx4aMeU7OEbVHH3XXGXk1Y';
@@ -387,7 +394,7 @@ const lat=pos.coords.latitude,lng=pos.coords.longitude,agora=new Date().toISOStr
 try{const {data,error}=await comTimeout(sb.from('motoristas').update({lat:lat,lng:lng,atualizado_em:agora,online:true}).eq('id',myDriver.id).select('id'),10000);
 if(error){setStatus('Online, mas erro ao enviar a posição: '+error.message+(error.code?' (código '+error.code+')':''),'err');return}
 if(!data||!data.length){setStatus('Online, mas a posição não foi gravada: nenhuma linha atualizada (id '+myDriver.id+').','err');return}
-myDriver.lat=lat;myDriver.lng=lng;myDriver.atualizado_em=agora;geoMsg('Localização enviada aos passageiros agora.');
+myDriver.lat=lat;myDriver.lng=lng;myDriver.atualizado_em=agora;geoMsg('Localização enviada aos passageiros agora.');atualizarMapaCorrida();
 setStatus('Online, posição enviada ('+lat.toFixed(5)+', '+lng.toFixed(5)+').','ok');
 }catch(e){setStatus('Online, mas erro ao enviar a posição: '+(e&&e.message?e.message:String(e)),'err')}
 }
@@ -481,17 +488,71 @@ const total=data.reduce((s,p)=>s+Number(p.valor||0),0);
 el.textContent=money(total);
 q.textContent=data.length+(data.length===1?' corrida':' corridas');
 }
+let mapaCorrida=null,mkMotorista=null,mkPassageiro=null,linhaCorrida=null,corridaMapaId=null;
+function initMapaCorrida(){
+ if(!window.L||mapaCorrida)return;
+ mapaCorrida=L.map('mapaCorrida',{scrollWheelZoom:false}).setView([-5.895,-35.628],12);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(mapaCorrida);
+}
+function iconeCorrida(emoji,cor){
+ return L.divIcon({className:'marcador-corrida',html:'<div style="display:flex;align-items:center;gap:4px;background:#fff;border:2px solid '+cor+';border-radius:16px;padding:2px 8px 2px 5px;box-shadow:0 2px 6px rgba(0,0,0,.25);font-size:12px;font-weight:700;color:'+cor+';white-space:nowrap"><span style="font-size:18px;line-height:1">'+emoji+'</span></div>',iconSize:[40,30],iconAnchor:[20,15],popupAnchor:[0,-16]});
+}
+function distKmCorrida(a,b){const R=6371,dLat=(b[0]-a[0])*Math.PI/180,dLng=(b[1]-a[1])*Math.PI/180,la1=a[0]*Math.PI/180,la2=b[0]*Math.PI/180;const x=Math.sin(dLat/2)**2+Math.cos(la1)*Math.cos(la2)*Math.sin(dLng/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function emojiMotorista(){
+ const s=((myDriver&&myDriver.tipo_servico)||'')+' '+((myDriver&&myDriver.veiculo)||'');
+ return /moto|motot|cg\b|titan|fan\b|biz|pop\b|xre|bros|ybr|factor|start|lead|pcx|nmax|scooter|hornet|twister/i.test(s)?'\uD83C\uDFCD':'\uD83D\uDE97';
+}
+function atualizarMapaCorrida(){
+ const card=document.getElementById('cardMapaCorrida');
+ if(!card)return;
+ const minha=myDriver?pedidos.find(p=>p.status==='aceito'&&p.motorista_id===myDriver.id):null;
+ if(!minha){card.classList.add('hidden');corridaMapaId=null;return}
+ card.classList.remove('hidden');
+ initMapaCorrida();
+ if(!mapaCorrida)return;
+ setTimeout(()=>{try{mapaCorrida.invalidateSize()}catch(e){}},150);
+ const info=document.getElementById('mapaCorridaInfo');
+ const pLat=minha.plat!=null?Number(minha.plat):null,pLng=minha.plng!=null?Number(minha.plng):null;
+ const temP=pLat!=null&&pLng!=null&&!isNaN(pLat)&&!isNaN(pLng);
+ const dLat=geoLast?geoLast.coords.latitude:(myDriver&&myDriver.lat!=null?Number(myDriver.lat):null);
+ const dLng=geoLast?geoLast.coords.longitude:(myDriver&&myDriver.lng!=null?Number(myDriver.lng):null);
+ const temD=dLat!=null&&dLng!=null&&!isNaN(dLat)&&!isNaN(dLng);
+ if(temD){
+  if(!mkMotorista){mkMotorista=L.marker([dLat,dLng],{icon:iconeCorrida(emojiMotorista(),'#1d6652')}).addTo(mapaCorrida).bindPopup('Você (motorista)')}
+  else{mkMotorista.setLatLng([dLat,dLng]);mkMotorista.setIcon(iconeCorrida(emojiMotorista(),'#1d6652'))}
+ }
+ if(temP){
+  if(!mkPassageiro){mkPassageiro=L.marker([pLat,pLng],{icon:iconeCorrida('\uD83E\uDDCD','#b26a00')}).addTo(mapaCorrida).bindPopup('Passageiro: '+esc(minha.passageiro))}
+  else{mkPassageiro.setLatLng([pLat,pLng]);mkPassageiro.setPopupContent('Passageiro: '+esc(minha.passageiro))}
+ }
+ if(temD&&temP){
+  if(!linhaCorrida){linhaCorrida=L.polyline([[dLat,dLng],[pLat,pLng]],{color:'#1d6652',weight:4,dashArray:'8 8'}).addTo(mapaCorrida)}
+  else{linhaCorrida.setLatLngs([[dLat,dLng],[pLat,pLng]])}
+  const km=distKmCorrida([dLat,dLng],[pLat,pLng]);
+  info.textContent='Passageiro a '+(km<1?Math.round(km*1000)+' m':km.toFixed(1).replace('.',',')+' km')+' de você.';
+  if(corridaMapaId!==minha.id){corridaMapaId=minha.id;mapaCorrida.fitBounds(L.latLngBounds([[dLat,dLng],[pLat,pLng]]),{padding:[40,40],maxZoom:16})}
+ }else if(temP){
+  info.textContent='Localização do passageiro recebida. Sua localização ainda não foi enviada: fique online e permita a localização.';
+  if(corridaMapaId!==minha.id){corridaMapaId=minha.id;mapaCorrida.setView([pLat,pLng],15)}
+ }else if(temD){
+  info.textContent='O passageiro ainda não enviou a localização dele.';
+  if(corridaMapaId!==minha.id){corridaMapaId=minha.id;mapaCorrida.setView([dLat,dLng],15)}
+ }else{
+  info.textContent='Aguardando a localização do passageiro e a sua.';
+ }
+}
 function renderPedidos(){
 const el=document.getElementById('rideRequests');
-if(!pedidos.length){el.innerHTML='Nenhum pedido no momento.';atualizarChat([]);return}
+if(!pedidos.length){el.innerHTML='Nenhum pedido no momento.';atualizarChat([]);atualizarMapaCorrida();return}
 const meu=myDriver?myDriver.id:null;
 const online=myDriver&&myDriver.online;const visiveis=pedidos.filter(p=>(p.status==='pendente'&&online&&!minhasRecusas[p.id])||((p.status==='aceito'||p.status==='concluido')&&meu&&p.motorista_id===meu));
 atualizarChat(visiveis.filter(p=>p.status==='aceito'&&meu&&p.motorista_id===meu));
-if(!visiveis.length){el.innerHTML=myDriver&&!myDriver.online?'Você está offline. Fique online para ver os pedidos.':'Nenhum pedido no momento.';return}
+if(!visiveis.length){el.innerHTML=myDriver&&!myDriver.online?'Você está offline. Fique online para ver os pedidos.':'Nenhum pedido no momento.';atualizarMapaCorrida();return}
 el.innerHTML=visiveis.map(p=>{
 const concluida=p.status==='concluido',aceito=p.status==='aceito',minha=aceito&&meu&&p.motorista_id===meu,bloqueado=myDriver&&myDriver.ativo&&!emDia(myDriver);
 return `<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${concluida?'Concluída':aceito?(minha?'Sua corrida':'Aceita'):'Disponível'}</span></div><small>${esc(p.passageiro)} • ${esc(p.tipo_servico)} • ${money(p.valor)}${p.km?' • '+String(p.km).replace('.',',')+' km':''}</small>${idPassageiro(p)}${concluida?'<small>Corrida concluída. O passageiro já foi avisado.</small>':aceito?(minha?'<small>Você aceitou este pedido. Combine o pagamento pela sua chave Pix.</small><div style="margin-top:9px"><button class="btn" onclick="concluir(\'${p.id}\')">Concluir corrida</button></div>':''):(bloqueado?'<small style="color:#b3261e;font-weight:700">Bloqueado: regularize a mensalidade para aceitar corridas.</small>':`<div style="display:flex;gap:8px;margin-top:9px"><button class="btn" style="flex:1" onclick="aceitar('${p.id}')">Aceitar corrida</button><button class="btn secondary" style="flex:1" onclick="recusar('${p.id}')">Não aceitar</button></div>`)}</div>`;
 }).join('');
+atualizarMapaCorrida();
 }
 async function aceitar(id){
 if(!myDriver){alert('Envie seu cadastro de motorista primeiro.');return}

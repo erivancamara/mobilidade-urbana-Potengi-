@@ -147,11 +147,12 @@ btn.disabled=true;
 m.textContent='Enviando sua foto e sua solicitação aos motoristas...';
 const fotoUrl=await enviarFoto(fotoInput.files[0]);
 if(!fotoUrl){btn.disabled=false;m.textContent='Não consegui enviar sua foto agora. Confira a internet e tente de novo.';m.classList.remove('hidden');return}
-const {data,error}=await sb.from('pedidos').insert({passageiro:name,telefone:phone||null,cpf:cpf,foto_url:fotoUrl,origem:from,destino:to,tipo_servico:type,km:fixedFor(type)!==null?null:km,valor:price,status:'pendente'}).select().single();
+const pos=await posicaoRapida(6000);
+const {data,error}=await sb.from('pedidos').insert({passageiro:name,telefone:phone||null,cpf:cpf,foto_url:fotoUrl,origem:from,destino:to,tipo_servico:type,km:fixedFor(type)!==null?null:km,valor:price,status:'pendente',plat:pos?pos.lat:null,plng:pos?pos.lng:null}).select().single();
 btn.disabled=false;
 if(error){m.textContent='Não consegui enviar agora. Sua solicitação ficou salva neste aparelho; tente de novo em instantes.';m.classList.remove('hidden');return}
 ride.status='Enviada aos motoristas';ride.pedidoId=data.id;save();
-salvarMeuPedido({id:data.id,passageiro:name,telefone:phone||null,cpf:cpf,foto_url:fotoUrl,origem:from,destino:to,tipo_servico:type,valor:price,status:'pendente'});mostrarCorrida();
+salvarMeuPedido({id:data.id,passageiro:name,telefone:phone||null,cpf:cpf,foto_url:fotoUrl,origem:from,destino:to,tipo_servico:type,valor:price,status:'pendente',plat:pos?pos.lat:null,plng:pos?pos.lng:null});mostrarCorrida();iniciarEnvioPosicao();
 m.classList.add('success');m.textContent='Solicitação enviada aos motoristas. Aguarde o contato de um deles.';m.classList.remove('hidden');
 };
 async function loadRoutes(){
@@ -197,6 +198,31 @@ function iconeVeiculo(d){
  const emoji=t==='moto'?'\uD83C\uDFCD':'\uD83D\uDE97';
  const rotulo=t==='moto'?'Moto':'Carro';
  return L.divIcon({className:'marcador-veiculo',html:'<div class="mv mv-'+t+'"><span class="mv-ico">'+emoji+'</span><span class="mv-rot">'+rotulo+'</span></div>',iconSize:[70,30],iconAnchor:[35,15],popupAnchor:[0,-16]});
+}
+let posWatch=null,posPedidoId=null;
+function posicaoRapida(ms){
+ return new Promise(res=>{
+  if(!navigator.geolocation){res(null);return}
+  let fim=false;const t=setTimeout(()=>{if(!fim){fim=true;res(null)}},ms||6000);
+  navigator.geolocation.getCurrentPosition(p=>{if(!fim){fim=true;clearTimeout(t);res({lat:p.coords.latitude,lng:p.coords.longitude})}},()=>{if(!fim){fim=true;clearTimeout(t);res(null)}},{enableHighAccuracy:true,timeout:ms||6000,maximumAge:20000});
+ });
+}
+function enviarPosicaoPedido(lat,lng){
+ if(!sb||!meuPedido||!meuPedido.id)return;
+ minhaPos=[lat,lng];
+ sb.from('pedidos').update({plat:lat,plng:lng}).eq('id',meuPedido.id).then(()=>{}).catch(()=>{});
+}
+function iniciarEnvioPosicao(){
+ if(!sb||!meuPedido||!meuPedido.id)return;
+ if(posWatch!==null&&posPedidoId===meuPedido.id)return;
+ pararEnvioPosicao();
+ if(!navigator.geolocation)return;
+ posPedidoId=meuPedido.id;
+ posWatch=navigator.geolocation.watchPosition(p=>{enviarPosicaoPedido(p.coords.latitude,p.coords.longitude)},()=>{},{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+}
+function pararEnvioPosicao(){
+ if(posWatch!==null){try{navigator.geolocation.clearWatch(posWatch)}catch(e){}posWatch=null}
+ posPedidoId=null;
 }
 function haQuanto(iso){const s=Math.max(0,Math.round((Date.now()-new Date(iso).getTime())/1000));if(s<60)return 'agora';const m=Math.round(s/60);return 'há '+m+' min'}
 async function loadMotoristas(){
@@ -275,6 +301,7 @@ function mostrarCorrida(){
  if(!meuPedido||!meuPedido.id){card.classList.add('hidden');return}
  card.classList.remove('hidden');
  const p=meuPedido,concluida=p.status==='concluido',aceito=p.status==='aceito',recusada=!aceito&&!concluida&&(p.recusas>0);
+ if(concluida||recusada){pararEnvioPosicao()}else{iniciarEnvioPosicao()}
  let html=`<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${concluida?'Corrida concluída':aceito?'Motorista aceitou':recusada?'Motorista recusou':'Aguardando motorista'}</span></div><small>${esc(p.tipo_servico||'')} • ${money(p.valor)}</small>`;
  if(recusada){html+='<small style="color:#b3261e;font-weight:700">O motorista não aceitou esta corrida. Faça um novo pedido de viagem.</small>'}
  if(concluida){html+='<small style="color:#1c654e;font-weight:700">Viagem concluída. Obrigado por viajar com a Mobilidade Urbana!</small>'}
