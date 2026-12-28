@@ -90,15 +90,17 @@ btn.disabled=true;m.classList.remove('success');m.textContent='Enviando cadastro
 const {data,error}=await sb.from('motoristas').insert({nome:name,telefone:phone,tipo_servico:type,veiculo:vehicle,placa:plate,cpf:cpf,pix:pix,ativo:false,mensalidade:mensalidadeDe(type)}).select().single();
 btn.disabled=false;
 if(error){m.textContent='Não consegui enviar o cadastro agora. Tente de novo em instantes.';m.classList.remove('hidden');return}
-localStorage.setItem('mu_driver_id',data.id);myDriver=data;
+localStorage.setItem('mu_driver_id',data.id);myDriver=data;db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));
 m.classList.add('success');m.textContent='Cadastro enviado para análise. Você ainda não está habilitado a receber corridas.';m.classList.remove('hidden');
 renderDriver();loadPedidos();
 };
 async function loadMyDriver(){
 const id=localStorage.getItem('mu_driver_id');
-if(!sb||!id)return;
+if(!sb)return;
+if(!id){if(db.drivers.length){db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));renderDriver()}return}
 const {data}=await sb.from('motoristas').select('*').eq('id',id).maybeSingle();
 if(data){myDriver=data;if(data.ativo&&!data.online){sb.from('motoristas').update({online:true}).eq('id',data.id).then(()=>{myDriver.online=true;renderDriver();loadPedidos()})}renderDriver();loadPedidos()}
+else{localStorage.removeItem('mu_driver_id');db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));renderDriver()}
 }
 function renderDriver(){
 if(myDriver){
