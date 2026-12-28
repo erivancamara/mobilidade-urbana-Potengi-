@@ -247,6 +247,7 @@ async function carregarMeuPedido(){
  if(!sb)return;
  const {data,error}=await sb.from('pedidos').select('*').eq('id',meuPedido.id).single();
  if(!error&&data){meuPedido={...meuPedido,...data};try{localStorage.setItem(PEDIDO_KEY,JSON.stringify(meuPedido))}catch(e){}mostrarCorrida();if(data.status==='aceito')carregarMotorista(data.motorista_id)}
+ try{const r=await sb.from('recusas').select('id').eq('pedido_id',meuPedido.id);if(!r.error){meuPedido.recusas=(r.data||[]).length;mostrarCorrida()}}catch(e){}
 }
 async function carregarMotorista(id){
  if(!sb||!id)return;
@@ -258,8 +259,9 @@ function mostrarCorrida(){
  if(!card)return;
  if(!meuPedido||!meuPedido.id){card.classList.add('hidden');return}
  card.classList.remove('hidden');
- const p=meuPedido,aceito=p.status==='aceito';
- let html=`<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${aceito?'Motorista aceitou':'Aguardando motorista'}</span></div><small>${esc(p.tipo_servico||'')} • ${money(p.valor)}</small>`;
+ const p=meuPedido,aceito=p.status==='aceito',recusada=!aceito&&(p.recusas>0);
+ let html=`<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${aceito?'Motorista aceitou':recusada?'Motorista recusou':'Aguardando motorista'}</span></div><small>${esc(p.tipo_servico||'')} • ${money(p.valor)}</small>`;
+ if(recusada){html+='<small style="color:#b3261e;font-weight:700">O motorista não aceitou esta corrida. Faça um novo pedido de viagem.</small>'}
  if(aceito&&motoristaDaCorrida){html+=`<small>Motorista: <strong>${esc(motoristaDaCorrida.nome)}</strong>${motoristaDaCorrida.veiculo?' • '+esc(motoristaDaCorrida.veiculo):''}${motoristaDaCorrida.placa?' • '+esc(motoristaDaCorrida.placa):''}</small>`}
  html+='</div>';
  document.getElementById('corridaInfo').innerHTML=html;
@@ -309,7 +311,9 @@ document.getElementById('chatSend').onclick=enviarMensagem;
 document.getElementById('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')enviarMensagem()});
 carregarMeuPedido();
 setInterval(()=>{if(meuPedido&&meuPedido.id&&sb)carregarMeuPedido()},15000);
-if(sb){sb.channel('meu-pedido-live').on('postgres_changes',{event:'UPDATE',schema:'public',table:'pedidos'},payload=>{
+if(sb){sb.channel('meu-pedido-live').on('postgres_changes',{event:'INSERT',schema:'public',table:'recusas'},payload=>{
+ if(payload&&payload.new&&meuPedido&&payload.new.pedido_id===meuPedido.id){meuPedido.recusas=(meuPedido.recusas||0)+1;mostrarCorrida()}
+}).on('postgres_changes',{event:'UPDATE',schema:'public',table:'pedidos'},payload=>{
  if(payload&&payload.new&&meuPedido&&payload.new.id===meuPedido.id){meuPedido={...meuPedido,...payload.new};try{localStorage.setItem(PEDIDO_KEY,JSON.stringify(meuPedido))}catch(e){}mostrarCorrida();if(payload.new.status==='aceito')carregarMotorista(payload.new.motorista_id)}
 }).subscribe()}
 </script>
