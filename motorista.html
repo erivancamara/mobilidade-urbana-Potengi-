@@ -102,6 +102,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 </section>
 <footer>Mobilidade Urbana • Protótipo inicial • Região Potengi – RN</footer>
 </main>
+<script>
+window.addEventListener('error',function(e){try{var el=document.getElementById('loginMsg');if(el){el.textContent='Erro na pagina: '+(e.message||'falha ao carregar');el.className='notice';el.classList.remove('hidden')}}catch(x){}});
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
