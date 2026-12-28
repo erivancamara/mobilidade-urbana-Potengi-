@@ -68,7 +68,7 @@ const KEY='mu_potengi_v1';
 const initial={routes:[],drivers:[],rides:[]};
 let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
 let myDriver=null,pedidos=[];
-let geoWatch=null,geoSend=null,geoLast=null;
+let geoWatch=null,geoSend=null,geoLast=null,onlineBusy=false;
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const MENSALIDADE={Carro:50,'Mototáxi':30};
 const mensalidadeDe=t=>MENSALIDADE[t]||null;
@@ -101,6 +101,7 @@ const id=localStorage.getItem('mu_driver_id');
 if(!sb)return;
 if(!id){if(db.drivers.length){db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));renderDriver()}return}
 const {data}=await sb.from('motoristas').select('*').eq('id',id).maybeSingle();
+if(onlineBusy)return;
 if(data){myDriver=data;renderDriver();loadPedidos();if(myDriver.online)startGeo()}
 else{localStorage.removeItem('mu_driver_id');db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));renderDriver()}
 }
@@ -117,37 +118,54 @@ return}
 document.getElementById('driverStatus').innerHTML=db.drivers.length?db.drivers.map(d=>`<div class="item"><strong>${esc(d.name)}</strong><small>${esc(d.type)} • ${esc(d.phone)} • Status: ${esc(d.status)}</small></div>`).join(''):'Nenhum cadastro enviado neste aparelho.';
 }
 function geoMsg(t){const el=document.getElementById('geoMsg');if(el)el.textContent=t||''}
+function comTimeout(p,ms){return Promise.race([Promise.resolve(p),new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo esgotado')),ms))])}
+function pegarPosicao(ms){return new Promise(res=>{let fim=false;const t=setTimeout(()=>{if(!fim){fim=true;res(null)}},ms+1500);navigator.geolocation.getCurrentPosition(p=>{if(!fim){fim=true;clearTimeout(t);res(p)}},()=>{if(!fim){fim=true;clearTimeout(t);res(null)}},{enableHighAccuracy:true,timeout:ms,maximumAge:30000})})}
 async function enviarLocalizacao(pos){
-if(!sb||!myDriver)return;
+if(!sb||!myDriver||!myDriver.online||!pos)return;
 const lat=pos.coords.latitude,lng=pos.coords.longitude,agora=new Date().toISOString();
-const {error}=await sb.from('motoristas').update({lat:lat,lng:lng,atualizado_em:agora}).eq('id',myDriver.id);
-if(!error){myDriver.lat=lat;myDriver.lng=lng;myDriver.atualizado_em=agora;geoMsg('Localização enviada aos passageiros agora.')}
+try{const {error}=await comTimeout(sb.from('motoristas').update({lat:lat,lng:lng,atualizado_em:agora}).eq('id',myDriver.id),10000);
+if(!error&&myDriver.online){myDriver.lat=lat;myDriver.lng=lng;myDriver.atualizado_em=agora;geoMsg('Localização enviada aos passageiros agora.')}}catch(e){}
 }
 function startGeo(){
 if(!navigator.geolocation){geoMsg('Este aparelho não permite localização.');return}
 if(geoWatch!==null)return;
 geoWatch=navigator.geolocation.watchPosition(p=>{geoLast=p;enviarLocalizacao(p)},()=>{geoMsg('Não consegui pegar sua localização. Permita o acesso à localização no navegador.')},{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
-geoSend=setInterval(()=>{if(geoLast)enviarLocalizacao(geoLast)},15000);
+geoSend=setInterval(()=>{if(geoLast&&myDriver&&myDriver.online)enviarLocalizacao(geoLast)},15000);
 }
 function stopGeo(){
 if(geoWatch!==null){navigator.geolocation.clearWatch(geoWatch);geoWatch=null}
 if(geoSend){clearInterval(geoSend);geoSend=null}
 geoLast=null;geoMsg('');
-if(sb&&myDriver){sb.from('motoristas').update({lat:null,lng:null,atualizado_em:null}).eq('id',myDriver.id).then(()=>{})}
+if(sb&&myDriver){comTimeout(sb.from('motoristas').update({lat:null,lng:null,atualizado_em:null}).eq('id',myDriver.id),10000).catch(()=>{})}
 }
 async function setOnline(v){
-if(!sb||!myDriver)return;
+if(onlineBusy)return;
+if(!sb||!myDriver){alert('Não consegui falar com o servidor agora. Verifique a internet e recarregue a página.');return}
+onlineBusy=true;
+const btn=document.getElementById('toggleOnline');
+btn.disabled=true;
+btn.textContent=v?'Ligando localização...':'Ficando offline...';
+try{
 if(v){
 if(!navigator.geolocation){alert('Este aparelho não permite localização.');return}
-const ok=await new Promise(res=>{navigator.geolocation.getCurrentPosition(()=>res(true),()=>res(false),{enableHighAccuracy:true,timeout:20000})});
-if(!ok){alert('Para ficar online, permita o acesso à localização no navegador.');return}
+geoMsg('Buscando sua localização...');
+const pos=await pegarPosicao(12000);
+if(!pos){geoMsg('');alert('Não consegui pegar sua localização. Permita o acesso à localização no navegador e tente de novo.');return}
+geoLast=pos;
 }
-const {error}=await sb.from('motoristas').update({online:v}).eq('id',myDriver.id);
-if(error){alert('Não consegui mudar seu status agora. Tente de novo.');return}
-myDriver.online=v;renderDriver();loadPedidos();
-if(v)startGeo();else stopGeo();
+const {error}=await comTimeout(sb.from('motoristas').update({online:v}).eq('id',myDriver.id),10000);
+if(error)throw error;
+myDriver.online=v;
+if(v){startGeo();enviarLocalizacao(geoLast)}else{stopGeo()}
+loadPedidos();
+}catch(e){
+alert('Não consegui mudar seu status agora. Verifique a internet e tente de novo.');
+}finally{
+onlineBusy=false;btn.disabled=false;renderDriver();
 }
-document.getElementById('toggleOnline').onclick=()=>{if(myDriver)setOnline(!myDriver.online)};
+}
+document.getElementById('toggleOnline').onclick=()=>{if(myDriver&&!onlineBusy)setOnline(!myDriver.online)};
+
 async function loadPedidos(){
 if(!sb)return;
 const {data,error}=await sb.from('pedidos').select('*').in('status',['pendente','aceito']).order('criado_em',{ascending:false}).limit(30);
