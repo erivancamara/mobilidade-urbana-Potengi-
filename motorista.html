@@ -33,6 +33,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 .msg.me{align-self:flex-end;background:var(--green2);color:#fff}
 .msg.other{align-self:flex-start;background:#fff;border:1px solid var(--line)}
 .chat-row{display:flex;gap:8px}.chat-row input{flex:1;padding:12px;border:1px solid var(--line);border-radius:11px;font:inherit;min-width:0}.chat-row .btn{width:auto;padding:12px 16px}
+.ident{display:flex;gap:10px;align-items:center;margin-top:8px}.ident small{display:block}
 </style>
 </head>
 <body>
@@ -232,6 +233,8 @@ if(!navigator.geolocation){geoMsg('Este aparelho não permite localização.');r
 if(geoWatch!==null)return;
 geoWatch=navigator.geolocation.watchPosition(p=>{geoLast=p;enviarLocalizacao(p)},e=>{geoMsg('Não consegui pegar sua localização: '+(e&&e.code===1?'permissão negada':e&&e.code===2?'localização indisponível':'tempo esgotado'))},{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
 geoSend=setInterval(()=>{if(geoLast&&myDriver&&myDriver.online)enviarLocalizacao(geoLast)},15000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&geoLast&&myDriver&&myDriver.online)enviarLocalizacao(geoLast)});
+window.addEventListener('focus',()=>{if(geoLast&&myDriver&&myDriver.online)enviarLocalizacao(geoLast)});
 setInterval(()=>{if(myDriver&&myDriver.online)loadPedidos()},20000);
 }
 function stopGeo(){
@@ -308,7 +311,7 @@ atualizarChat(visiveis.filter(p=>p.status==='aceito'&&meu&&p.motorista_id===meu)
 if(!visiveis.length){el.innerHTML=myDriver&&!myDriver.online?'Você está offline. Fique online para ver os pedidos.':'Nenhum pedido no momento.';return}
 el.innerHTML=visiveis.map(p=>{
 const aceito=p.status==='aceito',minha=aceito&&meu&&p.motorista_id===meu,bloqueado=myDriver&&myDriver.ativo&&!emDia(myDriver);
-return `<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${aceito?(minha?'Sua corrida':'Aceita'):'Disponível'}</span></div><small>${esc(p.passageiro)} • ${esc(p.tipo_servico)} • ${money(p.valor)}${p.km?' • '+String(p.km).replace('.',',')+' km':''}</small>${aceito?(minha?'<small>Você aceitou este pedido. Combine o pagamento pela sua chave Pix.</small>':''):(bloqueado?'<small style="color:#b3261e;font-weight:700">Bloqueado: regularize a mensalidade para aceitar corridas.</small>':`<button class="btn" style="margin-top:9px" onclick="aceitar('${p.id}')">Aceitar corrida</button>`)}</div>`;
+return `<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${aceito?(minha?'Sua corrida':'Aceita'):'Disponível'}</span></div><small>${esc(p.passageiro)} • ${esc(p.tipo_servico)} • ${money(p.valor)}${p.km?' • '+String(p.km).replace('.',',')+' km':''}</small>${idPassageiro(p)}${aceito?(minha?'<small>Você aceitou este pedido. Combine o pagamento pela sua chave Pix.</small>':''):(bloqueado?'<small style="color:#b3261e;font-weight:700">Bloqueado: regularize a mensalidade para aceitar corridas.</small>':`<button class="btn" style="margin-top:9px" onclick="aceitar('${p.id}')">Aceitar corrida</button>`)}</div>`;
 }).join('');
 }
 async function aceitar(id){
@@ -319,6 +322,12 @@ const {data,error}=await sb.from('pedidos').update({status:'aceito',motorista_id
 if(error){alert('Não consegui aceitar agora. Tente de novo.');return}
 if(!data||!data.length){alert('Outro motorista já aceitou esta corrida.');loadPedidos();return}
 loadPedidos();
+}
+function cpfMascarado(cpf){const d=String(cpf||'').replace(/\D/g,'');if(d.length!==11)return '';return d.slice(0,3)+'.***.***-'+d.slice(-2)}
+function idPassageiro(p){
+ const cpf=cpfMascarado(p&&p.cpf),foto=p&&p.foto_url;
+ if(!cpf&&!foto)return '';
+ return `<div class="ident">${foto?`<img src="${esc(foto)}" alt="Foto do passageiro" style="width:56px;height:56px;object-fit:cover;border-radius:50%;border:1px solid #d7e3dd">`:''}<div>${cpf?`<small><strong>CPF:</strong> ${esc(cpf)}</small>`:''}${foto?'<small>Foto enviada pelo passageiro</small>':''}</div></div>`;
 }
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 renderDriver();
@@ -358,7 +367,7 @@ function atualizarChat(lista){
  if(!chatPedido||!minhasCorridas.some(p=>p.id===chatPedido.id))chatPedido=minhasCorridas[0];
  const sel=document.getElementById('chatCorridaSel');
  if(minhasCorridas.length>1){sel.classList.remove('hidden');sel.innerHTML=minhasCorridas.map(p=>`<option value="${p.id}" ${p.id===chatPedido.id?'selected':''}>${esc(p.passageiro)} • ${esc(p.origem)} → ${esc(p.destino)}</option>`).join('')}else{sel.classList.add('hidden')}
- document.getElementById('chatCorridaInfo').innerHTML=`<div class="item"><div class="row"><strong>${esc(chatPedido.passageiro)}</strong><span class="status">Sua corrida</span></div><small>${esc(chatPedido.origem)} → ${esc(chatPedido.destino)} • ${money(chatPedido.valor)}</small>${chatPedido.telefone?'<small>Telefone: '+esc(chatPedido.telefone)+'</small>':''}</div>`;
+ document.getElementById('chatCorridaInfo').innerHTML=`<div class="item"><div class="row"><strong>${esc(chatPedido.passageiro)}</strong><span class="status">Sua corrida</span></div><small>${esc(chatPedido.origem)} → ${esc(chatPedido.destino)} • ${money(chatPedido.valor)}</small>${idPassageiro(chatPedido)}${chatPedido.telefone?'<small>Telefone: '+esc(chatPedido.telefone)+'</small>':''}</div>`;
  const wa=document.getElementById('waBtn');
  const link=chatPedido.telefone?waLink(chatPedido.telefone,'Olá! Sou o motorista da sua corrida '+chatPedido.origem+' → '+chatPedido.destino+'.'):'';
  if(link){wa.href=link;wa.classList.remove('hidden')}else{wa.classList.add('hidden')}
