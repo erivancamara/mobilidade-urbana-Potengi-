@@ -27,6 +27,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 .statusbox.info{background:#e8f0fb;border:1px solid #b9d0ee;color:#1c3f6e}
 .statusbox.ok{background:#e6f6ec;border:1px solid #b7e0c5;color:#1c5c3a}
 .statusbox.err{background:#fdeaea;border:1px solid #f0b4b4;color:#8a1c1c}
+.chat-msgs{max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:10px;background:#f6f9f7;border:1px solid var(--line);border-radius:12px;margin:10px 0}
+.msg{max-width:82%;padding:8px 11px;border-radius:12px;font-size:14px;word-break:break-word}
+.msg small{display:block;font-size:11px;opacity:.7;margin-top:3px}
+.msg.me{align-self:flex-end;background:var(--green2);color:#fff}
+.msg.other{align-self:flex-start;background:#fff;border:1px solid var(--line)}
+.chat-row{display:flex;gap:8px}.chat-row input{flex:1;padding:12px;border:1px solid var(--line);border-radius:11px;font:inherit;min-width:0}.chat-row .btn{width:auto;padding:12px 16px}
 </style>
 </head>
 <body>
@@ -59,6 +65,15 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 </div>
 <div class="card"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><button class="btn" id="ativarAvisos" style="margin-top:10px;display:none;background:#1d6652">Ativar avisos</button><p id="avisoMsg" class="muted" style="font-size:12px;margin:6px 0 0"></p><div id="onlineStatus" class="statusbox hidden"></div><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p></div>
 <div class="card"><h3>Pedidos de corrida</h3><p class="muted" style="margin-top:0">Os pedidos feitos pelos passageiros aparecem aqui na hora. Toque em Aceitar para ficar com a corrida.</p><div id="rideRequests" class="empty">Nenhum pedido no momento.</div></div>
+<div class="card hidden" id="cardChat">
+<h3>Chat com o passageiro</h3>
+<select id="chatCorridaSel" class="hidden" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:11px;font:inherit;margin-bottom:8px"></select>
+<div id="chatCorridaInfo"></div>
+<div id="chatMsgs" class="chat-msgs"></div>
+<div class="chat-row"><input id="chatInput" placeholder="Escreva uma mensagem..."><button class="btn" id="chatSend">Enviar</button></div>
+<a id="waBtn" class="btn secondary hidden" style="margin-top:10px;text-align:center;text-decoration:none;display:block" target="_blank" rel="noopener">Abrir WhatsApp do passageiro</a>
+</div>
+
 </section>
 <footer>Mobilidade Urbana • Protótipo inicial • Região Potengi – RN</footer>
 </main>
@@ -286,9 +301,10 @@ pedidos=data;renderPedidos()}
 }
 function renderPedidos(){
 const el=document.getElementById('rideRequests');
-if(!pedidos.length){el.innerHTML='Nenhum pedido no momento.';return}
+if(!pedidos.length){el.innerHTML='Nenhum pedido no momento.';atualizarChat([]);return}
 const meu=myDriver?myDriver.id:null;
 const online=myDriver&&myDriver.online;const visiveis=pedidos.filter(p=>(p.status==='pendente'&&online)||(p.status==='aceito'&&meu&&p.motorista_id===meu));
+atualizarChat(visiveis.filter(p=>p.status==='aceito'&&meu&&p.motorista_id===meu));
 if(!visiveis.length){el.innerHTML=myDriver&&!myDriver.online?'Você está offline. Fique online para ver os pedidos.':'Nenhum pedido no momento.';return}
 el.innerHTML=visiveis.map(p=>{
 const aceito=p.status==='aceito',minha=aceito&&meu&&p.motorista_id===meu,bloqueado=myDriver&&myDriver.ativo&&!emDia(myDriver);
@@ -327,6 +343,67 @@ intentTimer=setInterval(()=>{if(intentOn()&&myDriver&&myDriver.ativo&&!myDriver.
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&sb&&myDriver){loadMyDriver()}});
 loadAlertas();
 if(sb){sb.channel('alertas-live').on('postgres_changes',{event:'*',schema:'public',table:'alertas'},()=>loadAlertas()).subscribe()}
+
+/* ===== Chat com o passageiro e WhatsApp ===== */
+let minhasCorridas=[],chatPedido=null,chatMsgs=[],chatCanal=null,chatPedidoId=null;
+function soDigitos(s){return String(s||'').replace(/\D/g,'')}
+function telWhats(t){let d=soDigitos(t);if(!d)return '';if(d.length<=11)d='55'+d;return d}
+function waLink(tel,texto){const d=telWhats(tel);if(!d)return '';return 'https://wa.me/'+d+'?text='+encodeURIComponent(texto)}
+function atualizarChat(lista){
+ minhasCorridas=lista||[];
+ const card=document.getElementById('cardChat');
+ if(!card)return;
+ if(!minhasCorridas.length){card.classList.add('hidden');if(chatCanal&&sb){sb.removeChannel(chatCanal);chatCanal=null}chatPedidoId=null;chatPedido=null;return}
+ card.classList.remove('hidden');
+ if(!chatPedido||!minhasCorridas.some(p=>p.id===chatPedido.id))chatPedido=minhasCorridas[0];
+ const sel=document.getElementById('chatCorridaSel');
+ if(minhasCorridas.length>1){sel.classList.remove('hidden');sel.innerHTML=minhasCorridas.map(p=>`<option value="${p.id}" ${p.id===chatPedido.id?'selected':''}>${esc(p.passageiro)} • ${esc(p.origem)} → ${esc(p.destino)}</option>`).join('')}else{sel.classList.add('hidden')}
+ document.getElementById('chatCorridaInfo').innerHTML=`<div class="item"><div class="row"><strong>${esc(chatPedido.passageiro)}</strong><span class="status">Sua corrida</span></div><small>${esc(chatPedido.origem)} → ${esc(chatPedido.destino)} • ${money(chatPedido.valor)}</small>${chatPedido.telefone?'<small>Telefone: '+esc(chatPedido.telefone)+'</small>':''}</div>`;
+ const wa=document.getElementById('waBtn');
+ const link=chatPedido.telefone?waLink(chatPedido.telefone,'Olá! Sou o motorista da sua corrida '+chatPedido.origem+' → '+chatPedido.destino+'.'):'';
+ if(link){wa.href=link;wa.classList.remove('hidden')}else{wa.classList.add('hidden')}
+ iniciarChat(chatPedido.id);
+}
+function iniciarChat(pedidoId){
+ if(chatPedidoId===pedidoId)return;
+ chatPedidoId=pedidoId;chatMsgs=[];
+ document.getElementById('chatMsgs').innerHTML='<div class="empty">Carregando mensagens...</div>';
+ carregarMensagens();
+ if(sb){
+  if(chatCanal){sb.removeChannel(chatCanal);chatCanal=null}
+  chatCanal=sb.channel('chat-motorista-'+pedidoId)
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'mensagens',filter:'pedido_id=eq.'+pedidoId},payload=>{if(payload&&payload.new)adicionarMensagem(payload.new)})
+   .subscribe();
+ }
+}
+async function carregarMensagens(){
+ if(!sb||!chatPedidoId)return;
+ const {data,error}=await sb.from('mensagens').select('*').eq('pedido_id',chatPedidoId).order('criado_em',{ascending:true}).limit(200);
+ if(error||!data)return;
+ chatMsgs=data;renderMensagens();
+}
+function adicionarMensagem(m){
+ if(!m||chatMsgs.some(x=>x.id===m.id))return;
+ chatMsgs.push(m);chatMsgs.sort((a,b)=>new Date(a.criado_em)-new Date(b.criado_em));renderMensagens();
+}
+function renderMensagens(){
+ const el=document.getElementById('chatMsgs');
+ if(!chatMsgs.length){el.innerHTML='<div class="empty">Nenhuma mensagem ainda. Fale com o passageiro por aqui.</div>';return}
+ el.innerHTML=chatMsgs.map(m=>{const eu=m.remetente==='motorista';const h=new Date(m.criado_em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});return `<div class="msg ${eu?'me':'other'}"><div>${esc(m.texto)}</div><small>${eu?'Você':esc(m.autor||'Passageiro')} • ${h}</small></div>`}).join('');
+ el.scrollTop=el.scrollHeight;
+}
+async function enviarMensagem(){
+ const inp=document.getElementById('chatInput'),txt=inp.value.trim();
+ if(!txt||!chatPedidoId||!sb)return;
+ inp.value='';
+ const {data,error}=await sb.from('mensagens').insert({pedido_id:chatPedidoId,remetente:'motorista',autor:(myDriver&&myDriver.nome)||'Motorista',texto:txt}).select().single();
+ if(error){inp.value=txt;alert('Não consegui enviar a mensagem agora. Tente de novo.');return}
+ if(data)adicionarMensagem(data);
+}
+document.getElementById('chatSend').onclick=enviarMensagem;
+document.getElementById('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')enviarMensagem()});
+document.getElementById('chatCorridaSel').addEventListener('change',e=>{const p=minhasCorridas.find(x=>x.id===e.target.value);if(p){chatPedido=p;atualizarChat(minhasCorridas)}});
+setInterval(()=>{if(chatPedidoId&&sb)carregarMensagens()},15000);
 </script>
 </body>
 </html>

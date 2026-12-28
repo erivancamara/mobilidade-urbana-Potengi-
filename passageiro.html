@@ -21,6 +21,12 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}.back{display:inline-b
 footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 @media(max-width:560px){.grid{grid-template-columns:1fr}.hero h2{font-size:22px}.card{padding:14px}}
 .alerta{background:#fee2e2;border:2px solid #dc2626;color:#7f1d1d;border-radius:12px;padding:12px;margin:10px 0;font-size:14px;line-height:1.4}.alerta .al{margin-top:6px}.alerta .al strong{text-transform:uppercase}
+.chat-msgs{max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:10px;background:#f6f9f7;border:1px solid var(--line);border-radius:12px;margin:10px 0}
+.msg{max-width:82%;padding:8px 11px;border-radius:12px;font-size:14px;word-break:break-word}
+.msg small{display:block;font-size:11px;opacity:.7;margin-top:3px}
+.msg.me{align-self:flex-end;background:var(--green2);color:#fff}
+.msg.other{align-self:flex-start;background:#fff;border:1px solid var(--line)}
+.chat-row{display:flex;gap:8px}.chat-row input{flex:1;padding:12px;border:1px solid var(--line);border-radius:11px;font:inherit;min-width:0}.chat-row .btn{width:auto;padding:12px 16px}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
@@ -36,6 +42,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <div class="card">
 <h3>Solicitar uma viagem</h3>
 <div class="field"><label for="pname">Seu nome</label><input id="pname" placeholder="Digite seu nome"></div>
+<div class="field"><label for="pphone">Seu WhatsApp (opcional)</label><input id="pphone" inputmode="tel" placeholder="Ex.: (84) 99999-0000"></div>
 <div class="grid">
 <div class="field"><label for="origin">Local de saída</label><input id="origin" placeholder="Ex.: Centro, São Paulo do Potengi - RN"></div>
 <div class="field"><label for="destination">Destino</label><input id="destination" placeholder="Ex.: Barcelona - RN"></div>
@@ -51,6 +58,16 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <p class="muted" style="font-size:12px">Rotas com preço fixo cadastrado usam o valor da rota. Nos demais trajetos: carro R$ 3,00/km, mototáxi R$ 1,50/km e lotação R$ 10,00 fixo, independente da distância. A distância é calculada pela rota de carro entre os endereços informados (OpenStreetMap); você pode ajustar o número se quiser.</p>
 <button class="btn" id="requestRide">Solicitar viagem</button>
 <p id="requestMsg" class="notice hidden" style="margin-bottom:0"></p>
+</div>
+<div class="card hidden" id="cardCorrida">
+<h3>Sua corrida</h3>
+<div id="corridaInfo"></div>
+<div id="chatBox" class="hidden">
+<p class="muted" style="font-size:13px;margin:8px 0 0">Converse com o motorista da sua corrida:</p>
+<div id="chatMsgs" class="chat-msgs"></div>
+<div class="chat-row"><input id="chatInput" placeholder="Escreva uma mensagem..."><button class="btn" id="chatSend">Enviar</button></div>
+</div>
+<a id="waBtn" class="btn secondary hidden" style="margin-top:10px;text-align:center;text-decoration:none;display:block" target="_blank" rel="noopener">Abrir WhatsApp do motorista</a>
 </div>
 <div class="card"><h3>Rotas com preço fixo</h3><div id="passengerRoutes"></div></div>
 <div class="card"><h3>Motoristas online agora</h3>
@@ -89,7 +106,7 @@ async function geocode(q){const url='https://nominatim.openstreetmap.org/search?
 async function routeKm(a,b){const url='https://router.project-osrm.org/route/v1/driving/'+a.lon+','+a.lat+';'+b.lon+','+b.lat+'?overview=false';const r=await fetch(url);if(!r.ok)throw new Error('route');const j=await r.json();if(j.code!=='Ok'||!j.routes||!j.routes.length)throw new Error('noroute');return j.routes[0].distance/1000}
 document.getElementById('calcDistance').onclick=async()=>{const from=document.getElementById('origin').value.trim(),to=document.getElementById('destination').value.trim(),msg=document.getElementById('distMsg'),btn=document.getElementById('calcDistance');if(!from||!to){msg.textContent='Informe o local de saída e o destino para calcular a distância.';msg.classList.remove('hidden');return}btn.disabled=true;btn.textContent='Calculando...';msg.textContent='Buscando os endereços e a rota...';msg.classList.remove('hidden');try{const a=await geocode(from);await new Promise(r=>setTimeout(r,1100));const b=await geocode(to);const km=await routeKm(a,b);const kmNum=(Math.round(km*10)/10).toFixed(1);const kmTxt=kmNum.replace('.',',');document.getElementById('distance').value=kmNum;updateEstimate();msg.textContent='Rota de carro: '+kmTxt+' km ('+a.name.split(',')[0]+' → '+b.name.split(',')[0]+'). Você pode ajustar o número se quiser.';msg.classList.remove('hidden')}catch(e){msg.textContent='Não consegui calcular a rota agora. Confira os endereços (inclua a cidade) ou digite a distância em km.';msg.classList.remove('hidden')}btn.disabled=false;btn.textContent='Calcular distância pela rota'};
 document.getElementById('requestRide').onclick=async()=>{
-const name=document.getElementById('pname').value.trim(),from=document.getElementById('origin').value.trim(),to=document.getElementById('destination').value.trim(),km=Number(document.getElementById('distance').value||0),type=document.getElementById('transport').value;
+const name=document.getElementById('pname').value.trim(),phone=document.getElementById('pphone').value.trim(),from=document.getElementById('origin').value.trim(),to=document.getElementById('destination').value.trim(),km=Number(document.getElementById('distance').value||0),type=document.getElementById('transport').value;
 if(!name||!from||!to){alert('Informe seu nome, local de saída e destino.');return}
 if(!routeMatch(from,to)&&fixedFor(type)===null&&km<=0){alert('Informe a distância estimada em quilômetros.');return}
 const r=routeMatch(from,to),price=estimate(),payment=document.getElementById('payment').value;
@@ -99,10 +116,11 @@ const m=document.getElementById('requestMsg'),btn=document.getElementById('reque
 m.classList.remove('success');m.textContent='Enviando sua solicitação aos motoristas...';m.classList.remove('hidden');
 if(!sb){m.textContent='Solicitação registrada neste aparelho. Sem internet, ela não foi enviada aos motoristas.';m.classList.remove('hidden');return}
 btn.disabled=true;
-const {data,error}=await sb.from('pedidos').insert({passageiro:name,origem:from,destino:to,tipo_servico:type,km:fixedFor(type)!==null?null:km,valor:price,status:'pendente'}).select().single();
+const {data,error}=await sb.from('pedidos').insert({passageiro:name,telefone:phone||null,origem:from,destino:to,tipo_servico:type,km:fixedFor(type)!==null?null:km,valor:price,status:'pendente'}).select().single();
 btn.disabled=false;
 if(error){m.textContent='Não consegui enviar agora. Sua solicitação ficou salva neste aparelho; tente de novo em instantes.';m.classList.remove('hidden');return}
 ride.status='Enviada aos motoristas';ride.pedidoId=data.id;save();
+salvarMeuPedido({id:data.id,passageiro:name,telefone:phone||null,origem:from,destino:to,tipo_servico:type,valor:price,status:'pendente'});mostrarCorrida();
 m.classList.add('success');m.textContent='Solicitação enviada aos motoristas. Aguarde o contato de um deles.';m.classList.remove('hidden');
 };
 async function loadRoutes(){
@@ -187,6 +205,86 @@ function renderAlertas(list){
 }
 loadAlertas();
 if(sb){sb.channel('alertas-live').on('postgres_changes',{event:'*',schema:'public',table:'alertas'},()=>loadAlertas()).subscribe()}
+
+/* ===== Sua corrida: status, chat e WhatsApp ===== */
+const PEDIDO_KEY='mu_meu_pedido';
+let meuPedido=null,motoristaDaCorrida=null,chatCanal=null,chatMsgs=[],chatPedidoId=null;
+function soDigitos(s){return String(s||'').replace(/\D/g,'')}
+function telWhats(t){let d=soDigitos(t);if(!d)return '';if(d.length<=11)d='55'+d;return d}
+function waLink(tel,texto){const d=telWhats(tel);if(!d)return '';return 'https://wa.me/'+d+'?text='+encodeURIComponent(texto)}
+function salvarMeuPedido(p){meuPedido=p;try{if(p)localStorage.setItem(PEDIDO_KEY,JSON.stringify(p));else localStorage.removeItem(PEDIDO_KEY)}catch(e){}}
+async function carregarMeuPedido(){
+ try{const s=localStorage.getItem(PEDIDO_KEY);if(s)meuPedido=JSON.parse(s)}catch(e){}
+ if(!meuPedido||!meuPedido.id){mostrarCorrida();return}
+ mostrarCorrida();
+ if(!sb)return;
+ const {data,error}=await sb.from('pedidos').select('*').eq('id',meuPedido.id).single();
+ if(!error&&data){meuPedido={...meuPedido,...data};try{localStorage.setItem(PEDIDO_KEY,JSON.stringify(meuPedido))}catch(e){}mostrarCorrida();if(data.status==='aceito')carregarMotorista(data.motorista_id)}
+}
+async function carregarMotorista(id){
+ if(!sb||!id)return;
+ const {data,error}=await sb.from('motoristas').select('id,nome,telefone,veiculo,placa,tipo_servico').eq('id',id).single();
+ if(!error&&data){motoristaDaCorrida=data;mostrarCorrida()}
+}
+function mostrarCorrida(){
+ const card=document.getElementById('cardCorrida');
+ if(!card)return;
+ if(!meuPedido||!meuPedido.id){card.classList.add('hidden');return}
+ card.classList.remove('hidden');
+ const p=meuPedido,aceito=p.status==='aceito';
+ let html=`<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${aceito?'Motorista aceitou':'Aguardando motorista'}</span></div><small>${esc(p.tipo_servico||'')} • ${money(p.valor)}</small>`;
+ if(aceito&&motoristaDaCorrida){html+=`<small>Motorista: <strong>${esc(motoristaDaCorrida.nome)}</strong>${motoristaDaCorrida.veiculo?' • '+esc(motoristaDaCorrida.veiculo):''}${motoristaDaCorrida.placa?' • '+esc(motoristaDaCorrida.placa):''}</small>`}
+ html+='</div>';
+ document.getElementById('corridaInfo').innerHTML=html;
+ const chat=document.getElementById('chatBox');
+ if(aceito){chat.classList.remove('hidden');iniciarChat(p.id)}else{chat.classList.add('hidden')}
+ const wa=document.getElementById('waBtn');
+ const link=aceito&&motoristaDaCorrida?waLink(motoristaDaCorrida.telefone,'Olá! Sou '+(p.passageiro||'o passageiro')+', da corrida '+p.origem+' → '+p.destino+'.'):'';
+ if(link){wa.href=link;wa.classList.remove('hidden')}else{wa.classList.add('hidden')}
+}
+function iniciarChat(pedidoId){
+ if(chatPedidoId===pedidoId)return;
+ chatPedidoId=pedidoId;chatMsgs=[];
+ document.getElementById('chatMsgs').innerHTML='<div class="empty">Carregando mensagens...</div>';
+ carregarMensagens();
+ if(sb){
+  if(chatCanal){sb.removeChannel(chatCanal);chatCanal=null}
+  chatCanal=sb.channel('chat-passageiro-'+pedidoId)
+   .on('postgres_changes',{event:'INSERT',schema:'public',table:'mensagens',filter:'pedido_id=eq.'+pedidoId},payload=>{if(payload&&payload.new)adicionarMensagem(payload.new)})
+   .subscribe();
+ }
+}
+async function carregarMensagens(){
+ if(!sb||!chatPedidoId)return;
+ const {data,error}=await sb.from('mensagens').select('*').eq('pedido_id',chatPedidoId).order('criado_em',{ascending:true}).limit(200);
+ if(error||!data)return;
+ chatMsgs=data;renderMensagens();
+}
+function adicionarMensagem(m){
+ if(!m||chatMsgs.some(x=>x.id===m.id))return;
+ chatMsgs.push(m);chatMsgs.sort((a,b)=>new Date(a.criado_em)-new Date(b.criado_em));renderMensagens();
+}
+function renderMensagens(){
+ const el=document.getElementById('chatMsgs');
+ if(!chatMsgs.length){el.innerHTML='<div class="empty">Nenhuma mensagem ainda. Combine os detalhes da corrida aqui.</div>';return}
+ el.innerHTML=chatMsgs.map(m=>{const eu=m.remetente==='passageiro';const h=new Date(m.criado_em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});return `<div class="msg ${eu?'me':'other'}"><div>${esc(m.texto)}</div><small>${eu?'Você':esc(m.autor||'Motorista')} • ${h}</small></div>`}).join('');
+ el.scrollTop=el.scrollHeight;
+}
+async function enviarMensagem(){
+ const inp=document.getElementById('chatInput'),txt=inp.value.trim();
+ if(!txt||!chatPedidoId||!sb)return;
+ inp.value='';
+ const {data,error}=await sb.from('mensagens').insert({pedido_id:chatPedidoId,remetente:'passageiro',autor:(meuPedido&&meuPedido.passageiro)||'Passageiro',texto:txt}).select().single();
+ if(error){inp.value=txt;alert('Não consegui enviar a mensagem agora. Tente de novo.');return}
+ if(data)adicionarMensagem(data);
+}
+document.getElementById('chatSend').onclick=enviarMensagem;
+document.getElementById('chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')enviarMensagem()});
+carregarMeuPedido();
+setInterval(()=>{if(meuPedido&&meuPedido.id&&sb)carregarMeuPedido()},15000);
+if(sb){sb.channel('meu-pedido-live').on('postgres_changes',{event:'UPDATE',schema:'public',table:'pedidos'},payload=>{
+ if(payload&&payload.new&&meuPedido&&payload.new.id===meuPedido.id){meuPedido={...meuPedido,...payload.new};try{localStorage.setItem(PEDIDO_KEY,JSON.stringify(meuPedido))}catch(e){}mostrarCorrida();if(payload.new.status==='aceito')carregarMotorista(payload.new.motorista_id)}
+}).subscribe()}
 </script>
 </body>
 </html>
