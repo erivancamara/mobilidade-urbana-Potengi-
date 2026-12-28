@@ -91,7 +91,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <button class="btn" id="applyDriver">Enviar cadastro para aprovação</button>
 <p id="driverMsg" class="notice hidden" style="margin-bottom:0"></p>
 </div>
-<div class="card" id="cardStatus"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><button class="btn" id="ativarAvisos" style="margin-top:10px;display:none;background:#1d6652">Ativar avisos</button><p id="avisoMsg" class="muted" style="font-size:12px;margin:6px 0 0"></p><div id="onlineStatus" class="statusbox hidden"></div><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p><div class="field" style="margin-top:12px"><label for="dfotoPerfil">Sua foto de perfil</label><input id="dfotoPerfil" type="file" accept="image/*"><button class="btn secondary" id="btnSalvarFoto" style="margin-top:8px">Salvar minha foto</button></div><button class="btn secondary" id="btnSair" style="margin-top:10px">Sair</button></div>
+<div class="card" id="cardStatus"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><button class="btn" id="ativarAvisos" style="margin-top:10px;display:none;background:#1d6652">Ativar avisos</button><button class="btn secondary" id="testarAviso" style="margin-top:10px;display:none">Testar aviso</button><p id="avisoMsg" class="muted" style="font-size:12px;margin:6px 0 0"></p><div id="onlineStatus" class="statusbox hidden"></div><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p><div class="field" style="margin-top:12px"><label for="dfotoPerfil">Sua foto de perfil</label><input id="dfotoPerfil" type="file" accept="image/*"><button class="btn secondary" id="btnSalvarFoto" style="margin-top:8px">Salvar minha foto</button></div><button class="btn secondary" id="btnSair" style="margin-top:10px">Sair</button></div>
 <div class="card hidden" id="cardMapaCorrida">
 <h3>Mapa da corrida</h3>
 <div id="mapaCorrida" style="height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line)"></div>
@@ -314,7 +314,7 @@ try{
 if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}
 if(!audioCtx)return;
 if(audioCtx.state==='suspended'){try{await audioCtx.resume()}catch(e){}}
-if(audioCtx.state!=='running')return;
+if(audioCtx.state!=='running'){atualizarBotaoAvisos();return}
 const t0=audioCtx.currentTime;
 const notas=[[0,880],[0.22,880],[0.44,1175],[0.66,1175],[0.88,1175]];
 notas.forEach(([dt,f])=>{
@@ -336,7 +336,7 @@ try{
 if(!('Notification' in window)||Notification.permission!=='granted')return;
 const corpo=(p.passageiro||'Passageiro')+' • '+(p.tipo_servico||'')+(p.valor!=null?' • '+money(p.valor):'');
 const titulo='Nova corrida: '+p.origem+' → '+p.destino;
-const opts={body:corpo,tag:'pedido-'+p.id,renotify:true,requireInteraction:true,vibrate:[400,150,400,150,400],data:{url:'motorista.html'}};
+const opts={body:corpo,tag:'pedido-'+p.id,renotify:true,requireInteraction:true,silent:false,vibrate:[400,150,400,150,400],data:{url:'motorista.html'}};
 let reg=swReg;
 if(!reg&&'serviceWorker' in navigator){try{reg=await navigator.serviceWorker.getRegistration()}catch(e){}}
 if(reg&&reg.showNotification){await reg.showNotification(titulo,opts);return}
@@ -375,15 +375,30 @@ const notifOk=('Notification' in window)&&Notification.permission==='granted';
 const audioOk=!!audioCtx&&audioCtx.state==='running';
 return notifOk&&audioOk;
 }
+function estadoAvisos(){
+const temNotif=('Notification' in window);
+const perm=temNotif?Notification.permission:'nao';
+const audioOk=!!audioCtx&&audioCtx.state==='running';
+const vibOk=('vibrate' in navigator);
+return {temNotif,perm,audioOk,vibOk};
+}
+function textoEstadoAvisos(){
+const e=estadoAvisos();
+const som=e.audioOk?'Som: ligado':'Som: bloqueado (toque em Ativar avisos)';
+const notif=!e.temNotif?'Notificação: não suportada neste navegador':e.perm==='granted'?'Notificação: permitida':e.perm==='denied'?'Notificação: bloqueada nas configurações do navegador':'Notificação: não ativada';
+const vib=e.vibOk?'Vibração: ok':'Vibração: não suportada neste aparelho';
+return som+' • '+notif+' • '+vib;
+}
 function atualizarBotaoAvisos(){
-const b=document.getElementById('ativarAvisos'),m=document.getElementById('avisoMsg'),bn=document.getElementById('avisoBanner');
+const b=document.getElementById('ativarAvisos'),m=document.getElementById('avisoMsg'),bn=document.getElementById('avisoBanner'),tb=document.getElementById('testarAviso');
 if(!b)return;
 b.style.display='block';
+if(tb)tb.style.display='block';
 const temNotif=('Notification' in window);
 const audioOk=!!audioCtx&&audioCtx.state==='running';
-if(temNotif&&Notification.permission==='granted'&&audioOk){b.textContent='Avisos ativados ✓';b.style.background='#6b7280';m.textContent='Som, vibração e notificação ligados para pedido novo.'}
-else if(temNotif&&Notification.permission==='denied'){b.textContent='Avisos bloqueados no navegador';b.style.background='#6b7280';m.textContent='O navegador bloqueou as notificações. O som e a vibração continuam funcionando com a página aberta.'}
-else{b.textContent='Ativar avisos';b.style.background='#1d6652';m.textContent='Toque para ligar o som, a vibração e a notificação de pedido novo.'}
+if(temNotif&&Notification.permission==='granted'&&audioOk){b.textContent='Avisos ativados ✓';b.style.background='#6b7280';m.textContent='Som, vibração e notificação ligados para pedido novo. '+textoEstadoAvisos()}
+else if(temNotif&&Notification.permission==='denied'){b.textContent='Avisos bloqueados no navegador';b.style.background='#6b7280';m.textContent='O navegador bloqueou as notificações. O som e a vibração continuam funcionando com a página aberta. '+textoEstadoAvisos()}
+else{b.textContent='Ativar avisos';b.style.background='#1d6652';m.textContent='Toque para ligar o som, a vibração e a notificação de pedido novo. '+textoEstadoAvisos()}
 if(bn){
 if(avisosProntos()){bn.classList.add('hidden')}
 else if(temNotif&&Notification.permission==='denied'){bn.innerHTML='🔔 Toque aqui para ligar o som e a vibração dos pedidos';bn.classList.remove('hidden')}
@@ -395,12 +410,19 @@ unlockAudio();
 try{
 if('Notification' in window&&Notification.permission==='default'){await Notification.requestPermission()}
 }catch(e){}
+unlockAudio();
 tocarAlerta();vibrarAlerta();
 atualizarBotaoAvisos();
 }
 document.getElementById('ativarAvisos').onclick=ativarAvisosAgora;
+document.getElementById('testarAviso').onclick=async()=>{
+await ativarAvisosAgora();
+notificarPedido({id:'teste-'+Date.now(),origem:'Teste',destino:'Teste',passageiro:'Teste de aviso',tipo_servico:'',valor:0});
+const m=document.getElementById('avisoMsg');if(m)m.textContent='Teste enviado. '+textoEstadoAvisos();
+};
 document.addEventListener('click',unlockAudio,{passive:true});
 document.addEventListener('touchstart',unlockAudio,{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(audioCtx&&audioCtx.state==='suspended'){try{audioCtx.resume()}catch(e){}}atualizarBotaoAvisos()}});
 function renderDriver(){
 if(myDriver){
 const d=myDriver,st=d.ativo?(emDia(d)?'Aprovado':'Bloqueado'):'Pendente';
@@ -492,7 +514,7 @@ setStatus('Erro: '+(e&&e.message?e.message:String(e)),'err');
 onlineBusy=false;btn.disabled=false;renderDriver();
 }
 }
-document.getElementById('toggleOnline').onclick=()=>{unlockAudio();if(myDriver&&!onlineBusy)setOnline(!myDriver.online,false)};
+document.getElementById('toggleOnline').onclick=()=>{ativarAvisosAgora();if(myDriver&&!onlineBusy)setOnline(!myDriver.online,false)};
 
 let pedidosVistos=null,minhasRecusas={};
 async function loadRecusas(){
