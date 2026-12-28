@@ -57,7 +57,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <button class="btn" id="applyDriver">Enviar cadastro para aprovação</button>
 <p id="driverMsg" class="notice hidden" style="margin-bottom:0"></p>
 </div>
-<div class="card"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><div id="onlineStatus" class="statusbox hidden"></div><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p></div>
+<div class="card"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><button class="btn" id="ativarAvisos" style="margin-top:10px;display:none;background:#1d6652">Ativar avisos</button><p id="avisoMsg" class="muted" style="font-size:12px;margin:6px 0 0"></p><div id="onlineStatus" class="statusbox hidden"></div><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p></div>
 <div class="card"><h3>Pedidos de corrida</h3><p class="muted" style="margin-top:0">Os pedidos feitos pelos passageiros aparecem aqui na hora. Toque em Aceitar para ficar com a corrida.</p><div id="rideRequests" class="empty">Nenhum pedido no momento.</div></div>
 </section>
 <footer>Mobilidade Urbana • Protótipo inicial • Região Potengi – RN</footer>
@@ -75,7 +75,7 @@ const initial={routes:[],drivers:[],rides:[]};
 let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
 let myDriver=null,pedidos=[];
 let geoWatch=null,geoSend=null,geoLast=null,onlineBusy=false;
-const VER='v4';
+const VER='v5';
 const INTENT_KEY='mu_online_intent';
 let reassertAt=0,reassertCount=0,intentTimer=null;
 const intentOn=()=>localStorage.getItem(INTENT_KEY)==='1';
@@ -119,6 +119,72 @@ else if(intentOn()&&myDriver.ativo){reassertOnline('o banco apareceu com o statu
 }
 else{localStorage.removeItem('mu_driver_id');db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));renderDriver()}
 }
+// ===== Avisos de pedido novo: som, vibração e notificação =====
+let audioCtx=null;
+function unlockAudio(){
+try{
+if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}
+if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();
+if(audioCtx){const b=audioCtx.createBuffer(1,1,22050);const s=audioCtx.createBufferSource();s.buffer=b;s.connect(audioCtx.destination);s.start(0)}
+}catch(e){}
+}
+function tocarAlerta(){
+try{
+if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}
+if(!audioCtx)return;
+if(audioCtx.state==='suspended')audioCtx.resume();
+const t0=audioCtx.currentTime;
+const notas=[[0,880],[0.22,880],[0.44,1175],[0.66,1175],[0.88,1175]];
+notas.forEach(([dt,f])=>{
+const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+o.type='sine';o.frequency.value=f;
+g.gain.setValueAtTime(0.0001,t0+dt);
+g.gain.exponentialRampToValueAtTime(0.35,t0+dt+0.02);
+g.gain.exponentialRampToValueAtTime(0.0001,t0+dt+0.18);
+o.connect(g);g.connect(audioCtx.destination);
+o.start(t0+dt);o.stop(t0+dt+0.2);
+});
+}catch(e){}
+}
+function vibrarAlerta(){
+try{if(navigator.vibrate)navigator.vibrate([400,150,400,150,400,150,600])}catch(e){}
+}
+function notificarPedido(p){
+try{
+if(!('Notification' in window)||Notification.permission!=='granted')return;
+const corpo=(p.passageiro||'Passageiro')+' • '+(p.tipo_servico||'')+(p.valor!=null?' • '+money(p.valor):'');
+const n=new Notification('Nova corrida: '+p.origem+' → '+p.destino,{body:corpo,tag:'pedido-'+p.id,renotify:true,requireInteraction:true});
+n.onclick=()=>{try{window.focus();n.close()}catch(e){}};
+}catch(e){}
+}
+const alertados={};
+function alertarPedido(p){
+if(!p||p.status!=='pendente')return;
+if(!myDriver||!myDriver.online||!myDriver.ativo||!emDia(myDriver))return;
+if(alertados[p.id])return;
+alertados[p.id]=Date.now();
+tocarAlerta();vibrarAlerta();notificarPedido(p);
+}
+function atualizarBotaoAvisos(){
+const b=document.getElementById('ativarAvisos'),m=document.getElementById('avisoMsg');
+if(!b)return;
+if(!myDriver){b.style.display='none';m.textContent='';return}
+b.style.display='block';
+const temNotif=('Notification' in window);
+if(temNotif&&Notification.permission==='granted'){b.textContent='Avisos ativados ✓';b.style.background='#6b7280';m.textContent='Som, vibração e notificação ligados para pedido novo.'}
+else if(temNotif&&Notification.permission==='denied'){b.textContent='Avisos bloqueados no navegador';b.style.background='#6b7280';m.textContent='O navegador bloqueou as notificações. O som e a vibração continuam funcionando com a página aberta.'}
+else{b.textContent='Ativar avisos';b.style.background='#1d6652';m.textContent='Toque para ligar o som, a vibração e a notificação de pedido novo.'}
+}
+document.getElementById('ativarAvisos').onclick=async()=>{
+unlockAudio();
+try{
+if('Notification' in window&&Notification.permission==='default'){await Notification.requestPermission()}
+}catch(e){}
+tocarAlerta();vibrarAlerta();
+atualizarBotaoAvisos();
+};
+document.addEventListener('click',unlockAudio,{passive:true});
+document.addEventListener('touchstart',unlockAudio,{passive:true});
 function renderDriver(){
 if(myDriver){
 const d=myDriver,st=d.ativo?(emDia(d)?'Aprovado':'Bloqueado'):'Pendente';
@@ -130,6 +196,7 @@ document.getElementById('onlineMsg').textContent=d.ativo?(d.online?'Você está 
 document.getElementById('driverStatus').innerHTML=`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">${esc(st)}</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: ${esc(d.pix||'não informada')}</small><small>${esc(mensalidadeTexto(d))}</small><small>id: ${esc(d.id)} • app ${VER}</small>${d.ativo&&!emDia(d)?'<small style="color:#b3261e;font-weight:700">Mensalidade do mês em atraso: você não pode aceitar corridas até regularizar com o administrador.</small>':''}</div>`;
 return}
 document.getElementById('driverStatus').innerHTML=db.drivers.length?db.drivers.map(d=>`<div class="item"><strong>${esc(d.name)}</strong><small>${esc(d.type)} • ${esc(d.phone)} • Status: ${esc(d.status)}</small></div>`).join(''):'Nenhum cadastro enviado neste aparelho.';
+atualizarBotaoAvisos();
 }
 function geoMsg(t){const el=document.getElementById('geoMsg');if(el)el.textContent=t||''}
 function setStatus(msg,kind){const el=document.getElementById('onlineStatus');if(!el)return;el.className='statusbox '+(kind||'info');el.textContent=msg;el.classList.remove('hidden')}
@@ -205,12 +272,16 @@ setStatus('Erro: '+(e&&e.message?e.message:String(e)),'err');
 onlineBusy=false;btn.disabled=false;renderDriver();
 }
 }
-document.getElementById('toggleOnline').onclick=()=>{if(myDriver&&!onlineBusy)setOnline(!myDriver.online,false)};
+document.getElementById('toggleOnline').onclick=()=>{unlockAudio();if(myDriver&&!onlineBusy)setOnline(!myDriver.online,false)};
 
+let pedidosVistos=null;
 async function loadPedidos(){
 if(!sb)return;
 const {data,error}=await sb.from('pedidos').select('*').in('status',['pendente','aceito']).order('criado_em',{ascending:false}).limit(30);
-if(!error&&data){pedidos=data;renderPedidos()}
+if(!error&&data){
+if(pedidosVistos){data.forEach(p=>{if(p.status==='pendente'&&!pedidosVistos[p.id])alertarPedido(p)})}
+pedidosVistos={};data.forEach(p=>{pedidosVistos[p.id]=true});
+pedidos=data;renderPedidos()}
 }
 function renderPedidos(){
 const el=document.getElementById('rideRequests');
@@ -235,7 +306,7 @@ loadPedidos();
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 renderDriver();
 loadMyDriver();
-if(sb){sb.channel('pedidos-motorista').on('postgres_changes',{event:'*',schema:'public',table:'pedidos'},()=>loadPedidos()).on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>loadMyDriver()).subscribe()}
+if(sb){sb.channel('pedidos-motorista').on('postgres_changes',{event:'*',schema:'public',table:'pedidos'},(payload)=>{if(payload&&payload.eventType==='INSERT')alertarPedido(payload.new);loadPedidos()}).on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>loadMyDriver()).subscribe()}
 
 async function loadAlertas(){
  if(!sb)return;
