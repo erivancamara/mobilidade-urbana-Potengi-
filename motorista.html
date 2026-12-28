@@ -21,6 +21,10 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}.back{display:inline-b
 footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 @media(max-width:560px){.grid{grid-template-columns:1fr}.hero h2{font-size:22px}.card{padding:14px}}
 .alerta{background:#fee2e2;border:2px solid #dc2626;color:#7f1d1d;border-radius:12px;padding:12px;margin:10px 0;font-size:14px;line-height:1.4}.alerta .al{margin-top:6px}.alerta .al strong{text-transform:uppercase}
+.statusbox{border-radius:12px;padding:12px;margin-top:10px;font-size:14px;font-weight:700;line-height:1.4;word-break:break-word}
+.statusbox.info{background:#e8f0fb;border:1px solid #b9d0ee;color:#1c3f6e}
+.statusbox.ok{background:#e6f6ec;border:1px solid #b7e0c5;color:#1c5c3a}
+.statusbox.err{background:#fdeaea;border:1px solid #f0b4b4;color:#8a1c1c}
 </style>
 </head>
 <body>
@@ -51,7 +55,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <button class="btn" id="applyDriver">Enviar cadastro para aprovação</button>
 <p id="driverMsg" class="notice hidden" style="margin-bottom:0"></p>
 </div>
-<div class="card"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p></div>
+<div class="card"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><div id="onlineStatus" class="statusbox hidden"></div><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p></div>
 <div class="card"><h3>Pedidos de corrida</h3><p class="muted" style="margin-top:0">Os pedidos feitos pelos passageiros aparecem aqui na hora. Toque em Aceitar para ficar com a corrida.</p><div id="rideRequests" class="empty">Nenhum pedido no momento.</div></div>
 </section>
 <footer>Mobilidade Urbana • Protótipo inicial • Região Potengi – RN</footer>
@@ -113,23 +117,28 @@ btnOn.style.display=d.ativo?'block':'none';
 btnOn.textContent=d.online?'Ficar offline':'Ficar online';
 btnOn.style.background=d.online?'#6b7280':'';
 document.getElementById('onlineMsg').textContent=d.ativo?(d.online?'Você está online: os pedidos aparecem aqui e sua localização é enviada aos passageiros.':'Você está offline: os pedidos não aparecem para você e sua localização não é enviada.'):'';
-document.getElementById('driverStatus').innerHTML=`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">${esc(st)}</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: ${esc(d.pix||'não informada')}</small><small>${esc(mensalidadeTexto(d))}</small>${d.ativo&&!emDia(d)?'<small style="color:#b3261e;font-weight:700">Mensalidade do mês em atraso: você não pode aceitar corridas até regularizar com o administrador.</small>':''}</div>`;
+document.getElementById('driverStatus').innerHTML=`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">${esc(st)}</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: ${esc(d.pix||'não informada')}</small><small>${esc(mensalidadeTexto(d))}</small><small>id: ${esc(d.id)}</small>${d.ativo&&!emDia(d)?'<small style="color:#b3261e;font-weight:700">Mensalidade do mês em atraso: você não pode aceitar corridas até regularizar com o administrador.</small>':''}</div>`;
 return}
 document.getElementById('driverStatus').innerHTML=db.drivers.length?db.drivers.map(d=>`<div class="item"><strong>${esc(d.name)}</strong><small>${esc(d.type)} • ${esc(d.phone)} • Status: ${esc(d.status)}</small></div>`).join(''):'Nenhum cadastro enviado neste aparelho.';
 }
 function geoMsg(t){const el=document.getElementById('geoMsg');if(el)el.textContent=t||''}
-function comTimeout(p,ms){return Promise.race([Promise.resolve(p),new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo esgotado')),ms))])}
-function pegarPosicao(ms){return new Promise(res=>{let fim=false;const t=setTimeout(()=>{if(!fim){fim=true;res(null)}},ms+1500);navigator.geolocation.getCurrentPosition(p=>{if(!fim){fim=true;clearTimeout(t);res(p)}},()=>{if(!fim){fim=true;clearTimeout(t);res(null)}},{enableHighAccuracy:true,timeout:ms,maximumAge:30000})})}
+function setStatus(msg,kind){const el=document.getElementById('onlineStatus');if(!el)return;el.className='statusbox '+(kind||'info');el.textContent=msg;el.classList.remove('hidden')}
+function comTimeout(p,ms){return Promise.race([Promise.resolve(p),new Promise((_,rej)=>setTimeout(()=>rej(new Error('tempo esgotado ('+Math.round(ms/1000)+' s)')),ms))])}
+function pegarPosicao(ms){return new Promise(res=>{let fim=false;const t=setTimeout(()=>{if(!fim){fim=true;res({pos:null,msg:'tempo esgotado ('+Math.round(ms/1000)+' s)'})}},ms+1500);navigator.geolocation.getCurrentPosition(p=>{if(!fim){fim=true;clearTimeout(t);res({pos:p,msg:''})}},e=>{if(!fim){fim=true;clearTimeout(t);const m=e&&e.code===1?'permissão negada':e&&e.code===2?'localização indisponível':e&&e.code===3?'tempo esgotado':'erro desconhecido ('+(e&&e.message||'')+')';res({pos:null,msg:m})}},{enableHighAccuracy:true,timeout:ms,maximumAge:30000})})}
 async function enviarLocalizacao(pos){
 if(!sb||!myDriver||!myDriver.online||!pos)return;
 const lat=pos.coords.latitude,lng=pos.coords.longitude,agora=new Date().toISOString();
-try{const {error}=await comTimeout(sb.from('motoristas').update({lat:lat,lng:lng,atualizado_em:agora}).eq('id',myDriver.id),10000);
-if(!error&&myDriver.online){myDriver.lat=lat;myDriver.lng=lng;myDriver.atualizado_em=agora;geoMsg('Localização enviada aos passageiros agora.')}}catch(e){}
+try{const {data,error}=await comTimeout(sb.from('motoristas').update({lat:lat,lng:lng,atualizado_em:agora}).eq('id',myDriver.id).select('id'),10000);
+if(error){setStatus('Online, mas erro ao enviar a posição: '+error.message+(error.code?' (código '+error.code+')':''),'err');return}
+if(!data||!data.length){setStatus('Online, mas a posição não foi gravada: nenhuma linha atualizada (id '+myDriver.id+').','err');return}
+myDriver.lat=lat;myDriver.lng=lng;myDriver.atualizado_em=agora;geoMsg('Localização enviada aos passageiros agora.');
+setStatus('Online, posição enviada ('+lat.toFixed(5)+', '+lng.toFixed(5)+').','ok');
+}catch(e){setStatus('Online, mas erro ao enviar a posição: '+(e&&e.message?e.message:String(e)),'err')}
 }
 function startGeo(){
 if(!navigator.geolocation){geoMsg('Este aparelho não permite localização.');return}
 if(geoWatch!==null)return;
-geoWatch=navigator.geolocation.watchPosition(p=>{geoLast=p;enviarLocalizacao(p)},()=>{geoMsg('Não consegui pegar sua localização. Permita o acesso à localização no navegador.')},{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+geoWatch=navigator.geolocation.watchPosition(p=>{geoLast=p;enviarLocalizacao(p)},e=>{geoMsg('Não consegui pegar sua localização: '+(e&&e.code===1?'permissão negada':e&&e.code===2?'localização indisponível':'tempo esgotado'))},{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
 geoSend=setInterval(()=>{if(geoLast&&myDriver&&myDriver.online)enviarLocalizacao(geoLast)},15000);
 }
 function stopGeo(){
@@ -140,26 +149,31 @@ if(sb&&myDriver){comTimeout(sb.from('motoristas').update({lat:null,lng:null,atua
 }
 async function setOnline(v){
 if(onlineBusy)return;
-if(!sb||!myDriver){alert('Não consegui falar com o servidor agora. Verifique a internet e recarregue a página.');return}
+if(!sb||!myDriver){setStatus('Erro: sem conexão com o servidor ou cadastro não carregado.','err');return}
 onlineBusy=true;
 const btn=document.getElementById('toggleOnline');
 btn.disabled=true;
 btn.textContent=v?'Ligando localização...':'Ficando offline...';
 try{
 if(v){
-if(!navigator.geolocation){alert('Este aparelho não permite localização.');return}
-geoMsg('Buscando sua localização...');
-const pos=await pegarPosicao(12000);
-if(!pos){geoMsg('');alert('Não consegui pegar sua localização. Permita o acesso à localização no navegador e tente de novo.');return}
-geoLast=pos;
+setStatus('Ligando localização...','info');
+if(!navigator.geolocation){setStatus('Erro: este aparelho ou navegador não oferece localização.','err');return}
+const r=await pegarPosicao(12000);
+if(!r.pos){setStatus('Erro de localização: '+r.msg,'err');return}
+geoLast=r.pos;
+setStatus('Localização obtida ('+r.pos.coords.latitude.toFixed(5)+', '+r.pos.coords.longitude.toFixed(5)+'). Salvando no banco...','info');
+}else{
+setStatus('Ficando offline...','info');
 }
-const {error}=await comTimeout(sb.from('motoristas').update({online:v}).eq('id',myDriver.id),10000);
-if(error)throw error;
+const {data,error}=await comTimeout(sb.from('motoristas').update({online:v}).eq('id',myDriver.id).select('id,online'),10000);
+if(error){setStatus('Erro ao salvar: '+error.message+(error.code?' (código '+error.code+')':'')+(error.details?' — '+error.details:''),'err');return}
+if(!data||!data.length){setStatus('Erro ao salvar: nenhuma linha atualizada (id '+myDriver.id+' não encontrado ou bloqueado).','err');return}
 myDriver.online=v;
-if(v){startGeo();enviarLocalizacao(geoLast)}else{stopGeo()}
+if(v){startGeo();enviarLocalizacao(geoLast);setStatus('Online, posição enviada.','ok')}
+else{stopGeo();setStatus('Offline.','ok')}
 loadPedidos();
 }catch(e){
-alert('Não consegui mudar seu status agora. Verifique a internet e tente de novo.');
+setStatus('Erro: '+(e&&e.message?e.message:String(e)),'err');
 }finally{
 onlineBusy=false;btn.disabled=false;renderDriver();
 }
