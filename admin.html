@@ -103,12 +103,18 @@ if(!r.error&&r.data){db.routes=r.data.map(x=>({id:x.id,from:x.origem,to:x.destin
 render();
 }
 function render(){
-const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><strong>${money(r.price)}</strong></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';
+const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><div style="display:flex;align-items:center;gap:10px"><strong>${money(r.price)}</strong><button class="btn warn" style="width:auto;padding:8px 12px" onclick="deleteRoute('${r.id}')">Apagar</button></div></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';
 document.getElementById('adminRoutes').innerHTML=routeHtml;
 const pend=motoristas.filter(d=>!d.ativo),aprov=motoristas.filter(d=>d.ativo);
 document.getElementById('pendingDrivers').innerHTML=pend.map(d=>`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">Pendente</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: <strong>${esc(d.pix||'não informada')}</strong></small><button class="btn" style="margin-top:9px" onclick="approve('${d.id}')">Aprovar motorista</button></div>`).join('')||'<div class="empty">Nenhum cadastro pendente.</div>';
 document.getElementById('approvedDrivers').innerHTML=aprov.map(d=>`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">Aprovado</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: <strong>${esc(d.pix||'não informada')}</strong></small></div>`).join('')||'<div class="empty">Nenhum motorista aprovado.</div>';
 document.getElementById('rides').innerHTML=pedidos.map(r=>`<div class="item"><div class="row"><strong>${esc(r.origem)} → ${esc(r.destino)}</strong><span class="status">${esc(r.status)}</span></div><small>${esc(r.passageiro)} • ${esc(r.tipo_servico)} • ${money(r.valor)}${r.km?' • '+String(r.km).replace('.',',')+' km':''} • ${esc((r.criado_em||'').slice(0,16).replace('T',' '))}</small></div>`).join('')||'<div class="empty">Nenhuma solicitação registrada.</div>';
+}
+async function deleteRoute(id){
+if(!confirm('Apagar esta rota?'))return;
+if(sb){const {error}=await sb.from('rotas').delete().eq('id',id);if(error){alert('Não consegui apagar a rota agora. Tente de novo.');return}}
+else{db.routes=db.routes.filter(r=>String(r.id)!==String(id));localStorage.setItem(KEY,JSON.stringify(db))}
+loadAll();
 }
 async function approve(id){
 if(!sb)return;
