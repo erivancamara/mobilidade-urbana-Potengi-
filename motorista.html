@@ -20,6 +20,7 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}.back{display:inline-b
 .item{padding:12px 0;border-top:1px solid var(--line)}.item:first-child{border-top:0}.item small{display:block;color:var(--muted);margin-top:3px}.status{font-size:12px;font-weight:800;color:#82540d;background:#fff2d8;padding:4px 8px;border-radius:999px}.empty{color:var(--muted);text-align:center;padding:16px 4px}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 @media(max-width:560px){.grid{grid-template-columns:1fr}.hero h2{font-size:22px}.card{padding:14px}}
+.alerta{background:#fee2e2;border:2px solid #dc2626;color:#7f1d1d;border-radius:12px;padding:12px;margin:10px 0;font-size:14px;line-height:1.4}.alerta .al{margin-top:6px}.alerta .al strong{text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -29,6 +30,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 </div></header>
 <main>
 <a class="back" href="index.html">‹ Trocar perfil</a>
+<div id="alertaBairro" class="alerta hidden"></div>
 <section id="motorista">
 <div class="card">
 <h3>Cadastro de motorista</h3>
@@ -144,6 +146,22 @@ function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 renderDriver();
 loadMyDriver();
 if(sb){sb.channel('pedidos-motorista').on('postgres_changes',{event:'*',schema:'public',table:'pedidos'},()=>loadPedidos()).on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>loadMyDriver()).subscribe()}
+
+async function loadAlertas(){
+ if(!sb)return;
+ const {data,error}=await sb.from('alertas').select('*').eq('ativo',true).order('criado_em',{ascending:false}).limit(3);
+ if(error||!data)return;
+ renderAlertas(data);
+}
+function renderAlertas(list){
+ const el=document.getElementById('alertaBairro');
+ if(!el)return;
+ if(!list.length){el.classList.add('hidden');el.innerHTML='';return}
+ el.classList.remove('hidden');
+ el.innerHTML='<strong>⚠️ Alerta de bairro</strong>'+list.map(a=>`<div class="al"><strong>${esc(a.bairro)}</strong>: ${esc(a.mensagem)}</div>`).join('');
+}
+loadAlertas();
+if(sb){sb.channel('alertas-live').on('postgres_changes',{event:'*',schema:'public',table:'alertas'},()=>loadAlertas()).subscribe()}
 </script>
 </body>
 </html>

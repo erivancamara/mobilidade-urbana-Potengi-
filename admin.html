@@ -14,6 +14,7 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 .back{display:inline-block;margin:0 0 14px;color:var(--green);font-weight:700;text-decoration:none;font-size:14px}
 .card{background:white;border:1px solid var(--line);border-radius:18px;padding:17px;margin-bottom:14px;box-shadow:0 3px 12px #173b2b0a}.card h3{margin:0 0 12px;font-size:17px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{margin-bottom:12px}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}.field input,.field select{width:100%;padding:12px;border:1px solid var(--line);border-radius:11px;background:white;color:var(--ink);font:inherit}.btn{border:0;background:var(--green2);color:white;padding:13px 16px;border-radius:12px;font-weight:800;font:inherit;cursor:pointer;width:100%}.btn.secondary{background:#eaf1ed;color:var(--green)}.btn.warn{background:#fff3df;color:#80500e}.price{font-size:30px;font-weight:900;color:var(--green);margin:4px 0}.pill{display:inline-block;border-radius:999px;padding:5px 9px;background:#eaf4ed;color:#1c654e;font-size:12px;font-weight:800}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.route{border-top:1px solid var(--line);padding:12px 0}.route:first-of-type{border-top:0}.route strong{display:block}.hidden{display:none!important}.notice{background:#fff7e8;border:1px solid #f2dfb9;border-radius:12px;padding:12px;color:#72521d;font-size:13px}.success{background:#eaf6ef;border-color:#c8e5d1;color:#205d3e}.item{padding:12px 0;border-top:1px solid var(--line)}.item:first-child{border-top:0}.item small{display:block;color:var(--muted);margin-top:3px}.status{font-size:12px;font-weight:800;color:#82540d;background:#fff2d8;padding:4px 8px;border-radius:999px}.empty{color:var(--muted);text-align:center;padding:16px 4px}footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 @media(max-width:560px){.grid{grid-template-columns:1fr}.hero h2{font-size:22px}.card{padding:14px}}
+.alerta{background:#fee2e2;border:2px solid #dc2626;color:#7f1d1d;border-radius:12px;padding:12px;margin:10px 0;font-size:14px;line-height:1.4}.alerta .al{margin-top:6px}.alerta .al strong{text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -34,6 +35,15 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 </section>
 <section id="admin" class="hidden">
 <div class="notice">Painel protegido por senha. Os dados ficam salvos no banco (Supabase) e aparecem em todos os aparelhos.</div>
+<div class="card">
+<h3>Alerta de bairro perigoso</h3>
+<p class="muted" style="font-size:12px">O alerta aparece em destaque na tela do passageiro e na do motorista.</p>
+<div class="field"><label for="alBairro">Bairro</label><input id="alBairro" placeholder="Ex.: Centro"></div>
+<div class="field"><label for="alMsg">Mensagem curta</label><input id="alMsg" placeholder="Ex.: Evitem passar à noite, assaltos"></div>
+<button class="btn" id="enviarAlerta">Enviar alerta</button>
+<p id="alMsgStatus" class="notice hidden" style="margin-bottom:0"></p>
+<div id="alertaLista" style="margin-top:10px"></div>
+</div>
 <div class="card">
 <h3>Tarifas</h3>
 <div class="row"><div><div class="muted">Carro</div><div class="price">R$ 3,00/km</div></div></div>
@@ -140,6 +150,33 @@ const {error}=await sb.from('motoristas').update(upd).eq('id',id);
 if(error){alert('Não consegui aprovar agora. Tente de novo.');return}
 loadAll();
 }
+
+async function loadAlertas(){
+ if(!sb)return;
+ const {data,error}=await sb.from('alertas').select('*').eq('ativo',true).order('criado_em',{ascending:false});
+ const el=document.getElementById('alertaLista');
+ if(error||!data){el.innerHTML='<div class="empty">Não consegui carregar os alertas.</div>';return}
+ el.innerHTML=data.length?data.map(a=>`<div class="item"><div class="row"><div><strong>${esc(a.bairro)}</strong><small class="muted">${esc(a.mensagem)}</small></div><button class="btn secondary" onclick="apagarAlerta(${a.id})">Apagar</button></div></div>`).join(''):'<div class="empty">Nenhum alerta ativo.</div>';
+}
+async function apagarAlerta(id){
+ if(!sb)return;
+ const {error}=await sb.from('alertas').update({ativo:false}).eq('id',id);
+ if(error){alert('Não consegui apagar o alerta.');return}
+ loadAlertas();
+}
+document.getElementById('enviarAlerta').onclick=async()=>{
+ const b=document.getElementById('alBairro').value.trim(),m=document.getElementById('alMsg').value.trim(),st=document.getElementById('alMsgStatus');
+ if(!b||!m){st.textContent='Informe o bairro e a mensagem.';st.classList.remove('hidden');return}
+ if(!sb){st.textContent='Sem conexão com o banco agora.';st.classList.remove('hidden');return}
+ const {error}=await sb.from('alertas').insert({bairro:b,mensagem:m,ativo:true});
+ if(error){st.textContent='Não consegui enviar o alerta.';st.classList.remove('hidden');return}
+ document.getElementById('alBairro').value='';document.getElementById('alMsg').value='';
+ st.textContent='Alerta enviado.';st.classList.remove('hidden');
+ loadAlertas();
+};
+loadAlertas();
+if(sb){sb.channel('alertas-admin').on('postgres_changes',{event:'*',schema:'public',table:'alertas'},()=>loadAlertas()).subscribe()}
+
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 render();
 if(sb){sb.channel('admin-live').on('postgres_changes',{event:'*',schema:'public',table:'pedidos'},()=>loadAll()).on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>loadAll()).subscribe()}
