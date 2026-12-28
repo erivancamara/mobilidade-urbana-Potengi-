@@ -347,7 +347,7 @@ try{const {data}=await sb.from('recusas').select('pedido_id').eq('motorista_id',
 async function loadPedidos(){
 if(!sb)return;
 await loadRecusas();
-const {data,error}=await sb.from('pedidos').select('*').in('status',['pendente','aceito']).order('criado_em',{ascending:false}).limit(30);
+const {data,error}=await sb.from('pedidos').select('*').in('status',['pendente','aceito','concluido']).order('criado_em',{ascending:false}).limit(30);
 if(!error&&data){
 if(pedidosVistos){data.forEach(p=>{if(p.status==='pendente'&&!pedidosVistos[p.id])alertarPedido(p)})}
 pedidosVistos={};data.forEach(p=>{pedidosVistos[p.id]=true});
@@ -368,12 +368,12 @@ function renderPedidos(){
 const el=document.getElementById('rideRequests');
 if(!pedidos.length){el.innerHTML='Nenhum pedido no momento.';atualizarChat([]);return}
 const meu=myDriver?myDriver.id:null;
-const online=myDriver&&myDriver.online;const visiveis=pedidos.filter(p=>(p.status==='pendente'&&online&&!minhasRecusas[p.id])||(p.status==='aceito'&&meu&&p.motorista_id===meu));
+const online=myDriver&&myDriver.online;const visiveis=pedidos.filter(p=>(p.status==='pendente'&&online&&!minhasRecusas[p.id])||((p.status==='aceito'||p.status==='concluido')&&meu&&p.motorista_id===meu));
 atualizarChat(visiveis.filter(p=>p.status==='aceito'&&meu&&p.motorista_id===meu));
 if(!visiveis.length){el.innerHTML=myDriver&&!myDriver.online?'Você está offline. Fique online para ver os pedidos.':'Nenhum pedido no momento.';return}
 el.innerHTML=visiveis.map(p=>{
-const aceito=p.status==='aceito',minha=aceito&&meu&&p.motorista_id===meu,bloqueado=myDriver&&myDriver.ativo&&!emDia(myDriver);
-return `<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${aceito?(minha?'Sua corrida':'Aceita'):'Disponível'}</span></div><small>${esc(p.passageiro)} • ${esc(p.tipo_servico)} • ${money(p.valor)}${p.km?' • '+String(p.km).replace('.',',')+' km':''}</small>${idPassageiro(p)}${aceito?(minha?'<small>Você aceitou este pedido. Combine o pagamento pela sua chave Pix.</small>':''):(bloqueado?'<small style="color:#b3261e;font-weight:700">Bloqueado: regularize a mensalidade para aceitar corridas.</small>':`<div style="display:flex;gap:8px;margin-top:9px"><button class="btn" style="flex:1" onclick="aceitar('${p.id}')">Aceitar corrida</button><button class="btn secondary" style="flex:1" onclick="recusar('${p.id}')">Não aceitar</button></div>`)}</div>`;
+const concluida=p.status==='concluido',aceito=p.status==='aceito',minha=aceito&&meu&&p.motorista_id===meu,bloqueado=myDriver&&myDriver.ativo&&!emDia(myDriver);
+return `<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${concluida?'Concluída':aceito?(minha?'Sua corrida':'Aceita'):'Disponível'}</span></div><small>${esc(p.passageiro)} • ${esc(p.tipo_servico)} • ${money(p.valor)}${p.km?' • '+String(p.km).replace('.',',')+' km':''}</small>${idPassageiro(p)}${concluida?'<small>Corrida concluída. O passageiro já foi avisado.</small>':aceito?(minha?'<small>Você aceitou este pedido. Combine o pagamento pela sua chave Pix.</small><div style="margin-top:9px"><button class="btn" onclick="concluir('${p.id}')">Concluir corrida</button></div>':''):(bloqueado?'<small style="color:#b3261e;font-weight:700">Bloqueado: regularize a mensalidade para aceitar corridas.</small>':`<div style="display:flex;gap:8px;margin-top:9px"><button class="btn" style="flex:1" onclick="aceitar('${p.id}')">Aceitar corrida</button><button class="btn secondary" style="flex:1" onclick="recusar('${p.id}')">Não aceitar</button></div>`)}</div>`;
 }).join('');
 }
 async function aceitar(id){
@@ -383,6 +383,14 @@ if(!sb)return;
 const {data,error}=await sb.from('pedidos').update({status:'aceito',motorista_id:myDriver.id}).eq('id',id).eq('status','pendente').select();
 if(error){alert('Não consegui aceitar agora. Tente de novo.');return}
 if(!data||!data.length){alert('Outro motorista já aceitou esta corrida.');loadPedidos();return}
+loadPedidos();
+}
+async function concluir(id){
+if(!myDriver||!sb)return;
+if(!confirm('Marcar esta corrida como concluída?'))return;
+const {data,error}=await sb.from('pedidos').update({status:'concluido'}).eq('id',id).eq('motorista_id',myDriver.id).eq('status','aceito').select();
+if(error){alert('Não consegui concluir agora. Tente de novo.');return}
+if(!data||!data.length){alert('Esta corrida não está mais como aceita.');loadPedidos();return}
 loadPedidos();
 }
 async function recusar(id){
