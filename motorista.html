@@ -127,7 +127,7 @@ const initial={routes:[],drivers:[],rides:[]};
 let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
 let myDriver=null,pedidos=[];
 let geoWatch=null,geoSend=null,geoLast=null,onlineBusy=false;
-const VER='v7';
+const VER='v8';
 const INTENT_KEY='mu_online_intent';
 let reassertAt=0,reassertCount=0,intentTimer=null;
 const intentOn=()=>localStorage.getItem(INTENT_KEY)==='1';
@@ -314,7 +314,7 @@ try{
 if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}
 if(!audioCtx)return;
 if(audioCtx.state==='suspended'){try{await audioCtx.resume()}catch(e){}}
-if(audioCtx.state!=='running'){atualizarBotaoAvisos();return}
+if(audioCtx.state!=='running'){return}
 const t0=audioCtx.currentTime;
 const notas=[[0,880],[0.22,880],[0.44,1175],[0.66,1175],[0.88,1175]];
 notas.forEach(([dt,f])=>{
@@ -384,11 +384,9 @@ a.play().catch(()=>{});
 function pararKeepAlive(){try{if(keepAliveEl){keepAliveEl.pause();keepAliveEl.remove();keepAliveEl=null}}catch(e){}}
 const AVISOS_KEY='mu_avisos_ativados';
 let avisosSalvos=false;try{avisosSalvos=localStorage.getItem(AVISOS_KEY)==='1'}catch(e){}
-function avisosProntos(){
-const notifOk=('Notification' in window)&&Notification.permission==='granted';
-const audioOk=!!audioCtx&&audioCtx.state==='running';
-return notifOk&&audioOk;
-}
+function notifPermitida(){return ('Notification' in window)&&Notification.permission==='granted'}
+function somLigado(){return !!audioCtx&&audioCtx.state==='running'}
+function avisosProntos(){return notifPermitida()||somLigado()}
 function estadoAvisos(){
 const temNotif=('Notification' in window);
 const perm=temNotif?Notification.permission:'nao';
@@ -398,7 +396,7 @@ return {temNotif,perm,audioOk,vibOk};
 }
 function textoEstadoAvisos(){
 const e=estadoAvisos();
-const som=e.audioOk?'Som: ligado':'Som: bloqueado (toque em Ativar avisos)';
+const som=e.audioOk?'Som: ligado':(e.perm==='granted'?'Som: pelo aviso do sistema':'Som: bloqueado (toque em Ativar avisos)');
 const notif=!e.temNotif?'Notificação: não suportada neste navegador':e.perm==='granted'?'Notificação: permitida':e.perm==='denied'?'Notificação: bloqueada nas configurações do navegador':'Notificação: não ativada';
 const vib=e.vibOk?'Vibração: ok':'Vibração: não suportada neste aparelho';
 return som+' • '+notif+' • '+vib;
@@ -409,15 +407,13 @@ if(!b)return;
 b.style.display='block';
 if(tb)tb.style.display='block';
 const temNotif=('Notification' in window);
-const audioOk=!!audioCtx&&audioCtx.state==='running';
-if(temNotif&&Notification.permission==='granted'&&audioOk){b.textContent='Avisos ativados ✓';b.style.background='#6b7280';m.textContent='Som, vibração e notificação ligados para pedido novo, inclusive com o app em segundo plano. '+textoEstadoAvisos()}
-else if(temNotif&&Notification.permission==='denied'){b.textContent='Avisos bloqueados no navegador';b.style.background='#6b7280';m.textContent='O navegador bloqueou as notificações. O som e a vibração continuam funcionando com a página aberta. '+textoEstadoAvisos()}
-else if(avisosSalvos&&temNotif&&Notification.permission==='granted'){b.textContent='Toque para religar o som';b.style.background='#1d6652';m.textContent='Os avisos continuam ativados. Toque em qualquer lugar da tela para religar o som dos pedidos. '+textoEstadoAvisos()}
+const perm=temNotif?Notification.permission:'nao';
+if(perm==='granted'){b.textContent='Avisos ativados ✓';b.style.background='#6b7280';m.textContent='Avisos ligados: o pedido novo chega com a notificação do sistema (com som e vibração), inclusive com o app em segundo plano. '+textoEstadoAvisos()}
+else if(perm==='denied'){b.textContent='Avisos bloqueados no navegador';b.style.background='#6b7280';m.textContent='O navegador bloqueou as notificações. O som e a vibração continuam funcionando com a página aberta. '+textoEstadoAvisos()}
 else{b.textContent='Ativar avisos';b.style.background='#1d6652';m.textContent='Toque para ligar o som, a vibração e a notificação de pedido novo. '+textoEstadoAvisos()}
 if(bn){
-if(avisosProntos()){bn.classList.add('hidden')}
-else if(avisosSalvos&&temNotif&&Notification.permission==='granted'){bn.innerHTML='🔔 Toque na tela para religar o som dos pedidos';bn.classList.remove('hidden')}
-else if(temNotif&&Notification.permission==='denied'){bn.innerHTML='🔔 Toque aqui para ligar o som e a vibração dos pedidos';bn.classList.remove('hidden')}
+if(perm==='granted'||somLigado()){bn.classList.add('hidden')}
+else if(perm==='denied'){bn.innerHTML='🔔 Toque aqui para ligar o som e a vibração dos pedidos';bn.classList.remove('hidden')}
 else{bn.innerHTML='🔔 Toque aqui para ativar o som, a vibração e a notificação dos pedidos';bn.classList.remove('hidden')}
 }
 }
@@ -439,9 +435,16 @@ notificarPedido({id:'teste-'+Date.now(),origem:'Teste',destino:'Teste',passageir
 const m=document.getElementById('avisoMsg');if(m)m.textContent='Teste enviado. '+textoEstadoAvisos();
 };
 if(avisosSalvos){try{unlockAudio();iniciarKeepAlive()}catch(e){}}
-document.addEventListener('click',unlockAudio,{passive:true});
-document.addEventListener('touchstart',unlockAudio,{passive:true});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(audioCtx&&audioCtx.state==='suspended'){try{audioCtx.resume()}catch(e){}}atualizarBotaoAvisos()}});
+function desbloquearSom(){
+try{
+if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}
+if(audioCtx&&audioCtx.state==='suspended'){audioCtx.resume().then(()=>atualizarBotaoAvisos()).catch(()=>{})}
+if(audioCtx&&audioCtx.state==='running'){const b=audioCtx.createBuffer(1,1,22050);const s=audioCtx.createBufferSource();s.buffer=b;s.connect(audioCtx.destination);s.start(0)}
+}catch(e){}
+atualizarBotaoAvisos();
+}
+['pointerdown','touchstart','click','keydown'].forEach(ev=>document.addEventListener(ev,desbloquearSom,{capture:true,passive:true}));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(audioCtx&&audioCtx.state==='suspended'){try{audioCtx.resume().then(()=>atualizarBotaoAvisos()).catch(()=>{})}catch(e){}}atualizarBotaoAvisos()}});
 function renderDriver(){
 if(myDriver){
 const d=myDriver,st=d.ativo?(emDia(d)?'Aprovado':'Bloqueado'):'Pendente';
