@@ -75,7 +75,7 @@ const initial={routes:[],drivers:[],rides:[]};
 let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
 let myDriver=null,pedidos=[];
 let geoWatch=null,geoSend=null,geoLast=null,onlineBusy=false;
-const VER='v5';
+const VER='v6';
 const INTENT_KEY='mu_online_intent';
 let reassertAt=0,reassertCount=0,intentTimer=null;
 const intentOn=()=>localStorage.getItem(INTENT_KEY)==='1';
@@ -168,7 +168,6 @@ tocarAlerta();vibrarAlerta();notificarPedido(p);
 function atualizarBotaoAvisos(){
 const b=document.getElementById('ativarAvisos'),m=document.getElementById('avisoMsg');
 if(!b)return;
-if(!myDriver){b.style.display='none';m.textContent='';return}
 b.style.display='block';
 const temNotif=('Notification' in window);
 if(temNotif&&Notification.permission==='granted'){b.textContent='Avisos ativados ✓';b.style.background='#6b7280';m.textContent='Som, vibração e notificação ligados para pedido novo.'}
@@ -194,6 +193,7 @@ btnOn.textContent=d.online?'Ficar offline':'Ficar online';
 btnOn.style.background=d.online?'#6b7280':'';
 document.getElementById('onlineMsg').textContent=d.ativo?(d.online?'Você está online: os pedidos aparecem aqui e sua localização é enviada aos passageiros.':'Você está offline: os pedidos não aparecem para você e sua localização não é enviada.'):'';
 document.getElementById('driverStatus').innerHTML=`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">${esc(st)}</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: ${esc(d.pix||'não informada')}</small><small>${esc(mensalidadeTexto(d))}</small><small>id: ${esc(d.id)} • app ${VER}</small>${d.ativo&&!emDia(d)?'<small style="color:#b3261e;font-weight:700">Mensalidade do mês em atraso: você não pode aceitar corridas até regularizar com o administrador.</small>':''}</div>`;
+atualizarBotaoAvisos();
 return}
 document.getElementById('driverStatus').innerHTML=db.drivers.length?db.drivers.map(d=>`<div class="item"><strong>${esc(d.name)}</strong><small>${esc(d.type)} • ${esc(d.phone)} • Status: ${esc(d.status)}</small></div>`).join(''):'Nenhum cadastro enviado neste aparelho.';
 atualizarBotaoAvisos();
