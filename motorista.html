@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#123b32">
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
 <title>Motorista | Mobilidade Urbana</title>
 <style>
 :root{--green:#123b32;--green2:#1d6652;--lime:#d9f36a;--bg:#f3f6f4;--ink:#17231f;--muted:#66756e;--line:#dce5df;--white:#fff;--orange:#f2a541}
@@ -73,6 +75,11 @@ const initial={routes:[],drivers:[],rides:[]};
 let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
 let myDriver=null,pedidos=[];
 let geoWatch=null,geoSend=null,geoLast=null,onlineBusy=false;
+const VER='v4';
+const INTENT_KEY='mu_online_intent';
+let reassertAt=0,reassertCount=0,intentTimer=null;
+const intentOn=()=>localStorage.getItem(INTENT_KEY)==='1';
+const setIntent=v=>localStorage.setItem(INTENT_KEY,v?'1':'0');
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const MENSALIDADE={Carro:50,'Mototáxi':30};
 const mensalidadeDe=t=>MENSALIDADE[t]||null;
@@ -106,7 +113,10 @@ if(!sb)return;
 if(!id){if(db.drivers.length){db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));renderDriver()}return}
 const {data}=await sb.from('motoristas').select('*').eq('id',id).maybeSingle();
 if(onlineBusy)return;
-if(data){myDriver=data;renderDriver();loadPedidos();if(myDriver.online)startGeo()}
+if(data){myDriver=data;renderDriver();loadPedidos();
+if(myDriver.online){startGeo();if(intentOn()&&document.getElementById('onlineStatus').classList.contains('hidden'))setStatus('Online. Sua localização está sendo enviada aos passageiros.','ok')}
+else if(intentOn()&&myDriver.ativo){reassertOnline('o banco apareceu com o status desligado')}
+}
 else{localStorage.removeItem('mu_driver_id');db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));renderDriver()}
 }
 function renderDriver(){
@@ -117,7 +127,7 @@ btnOn.style.display=d.ativo?'block':'none';
 btnOn.textContent=d.online?'Ficar offline':'Ficar online';
 btnOn.style.background=d.online?'#6b7280':'';
 document.getElementById('onlineMsg').textContent=d.ativo?(d.online?'Você está online: os pedidos aparecem aqui e sua localização é enviada aos passageiros.':'Você está offline: os pedidos não aparecem para você e sua localização não é enviada.'):'';
-document.getElementById('driverStatus').innerHTML=`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">${esc(st)}</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: ${esc(d.pix||'não informada')}</small><small>${esc(mensalidadeTexto(d))}</small><small>id: ${esc(d.id)}</small>${d.ativo&&!emDia(d)?'<small style="color:#b3261e;font-weight:700">Mensalidade do mês em atraso: você não pode aceitar corridas até regularizar com o administrador.</small>':''}</div>`;
+document.getElementById('driverStatus').innerHTML=`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">${esc(st)}</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: ${esc(d.pix||'não informada')}</small><small>${esc(mensalidadeTexto(d))}</small><small>id: ${esc(d.id)} • app ${VER}</small>${d.ativo&&!emDia(d)?'<small style="color:#b3261e;font-weight:700">Mensalidade do mês em atraso: você não pode aceitar corridas até regularizar com o administrador.</small>':''}</div>`;
 return}
 document.getElementById('driverStatus').innerHTML=db.drivers.length?db.drivers.map(d=>`<div class="item"><strong>${esc(d.name)}</strong><small>${esc(d.type)} • ${esc(d.phone)} • Status: ${esc(d.status)}</small></div>`).join(''):'Nenhum cadastro enviado neste aparelho.';
 }
@@ -128,7 +138,7 @@ function pegarPosicao(ms){return new Promise(res=>{let fim=false;const t=setTime
 async function enviarLocalizacao(pos){
 if(!sb||!myDriver||!myDriver.online||!pos)return;
 const lat=pos.coords.latitude,lng=pos.coords.longitude,agora=new Date().toISOString();
-try{const {data,error}=await comTimeout(sb.from('motoristas').update({lat:lat,lng:lng,atualizado_em:agora}).eq('id',myDriver.id).select('id'),10000);
+try{const {data,error}=await comTimeout(sb.from('motoristas').update({lat:lat,lng:lng,atualizado_em:agora,online:true}).eq('id',myDriver.id).select('id'),10000);
 if(error){setStatus('Online, mas erro ao enviar a posição: '+error.message+(error.code?' (código '+error.code+')':''),'err');return}
 if(!data||!data.length){setStatus('Online, mas a posição não foi gravada: nenhuma linha atualizada (id '+myDriver.id+').','err');return}
 myDriver.lat=lat;myDriver.lng=lng;myDriver.atualizado_em=agora;geoMsg('Localização enviada aos passageiros agora.');
@@ -147,7 +157,15 @@ if(geoSend){clearInterval(geoSend);geoSend=null}
 geoLast=null;geoMsg('');
 if(sb&&myDriver){comTimeout(sb.from('motoristas').update({lat:null,lng:null,atualizado_em:null}).eq('id',myDriver.id),10000).catch(()=>{})}
 }
-async function setOnline(v){
+function reassertOnline(motivo){
+if(onlineBusy||!sb||!myDriver||!myDriver.ativo)return;
+if(Date.now()-reassertAt<4000)return;
+if(reassertCount>=30){setStatus('Não consegui manter online: algo está desligando o status (outra aba ou outro aparelho com o app aberto). Feche as outras abas e toque em Ficar online.','err');return}
+reassertAt=Date.now();reassertCount++;
+setStatus('O status foi desligado por fora ('+motivo+'). Religando automaticamente...','info');
+setOnline(true,true);
+}
+async function setOnline(v,auto){
 if(onlineBusy)return;
 if(!sb||!myDriver){setStatus('Erro: sem conexão com o servidor ou cadastro não carregado.','err');return}
 onlineBusy=true;
@@ -155,22 +173,31 @@ const btn=document.getElementById('toggleOnline');
 btn.disabled=true;
 btn.textContent=v?'Ligando localização...':'Ficando offline...';
 try{
+let aviso='';
 if(v){
-setStatus('Ligando localização...','info');
-if(!navigator.geolocation){setStatus('Erro: este aparelho ou navegador não oferece localização.','err');return}
+setStatus(auto?'Religando automaticamente...':'Ligando localização...','info');
+if(navigator.geolocation){
 const r=await pegarPosicao(12000);
-if(!r.pos){setStatus('Erro de localização: '+r.msg,'err');return}
-geoLast=r.pos;
-setStatus('Localização obtida ('+r.pos.coords.latitude.toFixed(5)+', '+r.pos.coords.longitude.toFixed(5)+'). Salvando no banco...','info');
+if(r.pos){geoLast=r.pos;setStatus('Localização obtida ('+r.pos.coords.latitude.toFixed(5)+', '+r.pos.coords.longitude.toFixed(5)+'). Salvando no banco...','info')}
+else{aviso='sem localização: '+r.msg;setStatus('Não consegui pegar a localização ('+r.msg+'). Salvando online mesmo assim...','info')}
+}else{aviso='aparelho sem localização'}
 }else{
+setIntent(false);
 setStatus('Ficando offline...','info');
 }
 const {data,error}=await comTimeout(sb.from('motoristas').update({online:v}).eq('id',myDriver.id).select('id,online'),10000);
 if(error){setStatus('Erro ao salvar: '+error.message+(error.code?' (código '+error.code+')':'')+(error.details?' — '+error.details:''),'err');return}
 if(!data||!data.length){setStatus('Erro ao salvar: nenhuma linha atualizada (id '+myDriver.id+' não encontrado ou bloqueado).','err');return}
 myDriver.online=v;
-if(v){startGeo();enviarLocalizacao(geoLast);setStatus('Online, posição enviada.','ok')}
-else{stopGeo();setStatus('Offline.','ok')}
+if(v){
+setIntent(true);
+startGeo();
+if(geoLast)enviarLocalizacao(geoLast);
+setStatus((auto?'Religuei automaticamente: ':'')+'Online'+(aviso?' ('+aviso+')':'')+'. Só o botão "Ficar offline" desliga.','ok');
+}else{
+stopGeo();
+setStatus('Offline.','ok');
+}
 loadPedidos();
 }catch(e){
 setStatus('Erro: '+(e&&e.message?e.message:String(e)),'err');
@@ -178,7 +205,7 @@ setStatus('Erro: '+(e&&e.message?e.message:String(e)),'err');
 onlineBusy=false;btn.disabled=false;renderDriver();
 }
 }
-document.getElementById('toggleOnline').onclick=()=>{if(myDriver&&!onlineBusy)setOnline(!myDriver.online)};
+document.getElementById('toggleOnline').onclick=()=>{if(myDriver&&!onlineBusy)setOnline(!myDriver.online,false)};
 
 async function loadPedidos(){
 if(!sb)return;
@@ -223,6 +250,9 @@ function renderAlertas(list){
  el.classList.remove('hidden');
  el.innerHTML='<strong>⚠️ Alerta de bairro</strong>'+list.map(a=>`<div class="al"><strong>${esc(a.bairro)}</strong>: ${esc(a.mensagem)}</div>`).join('');
 }
+if(intentTimer)clearInterval(intentTimer);
+intentTimer=setInterval(()=>{if(intentOn()&&myDriver&&myDriver.ativo&&!myDriver.online)reassertOnline('a verificação periódica viu o status desligado')},10000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&sb&&myDriver){loadMyDriver()}});
 loadAlertas();
 if(sb){sb.channel('alertas-live').on('postgres_changes',{event:'*',schema:'public',table:'alertas'},()=>loadAlertas()).subscribe()}
 </script>
