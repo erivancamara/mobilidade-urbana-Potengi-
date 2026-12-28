@@ -78,11 +78,14 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 <footer>Mobilidade Urbana • Protótipo inicial • Região Potengi – RN</footer>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
 const ADMIN_PASS='290701';
 const SUPA_URL='https://bxdhwbyiwzujctclywvo.supabase.co';
 const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4ZGh3Ynlpd3p1amN0Y2x5d3ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3OTQ2OTcsImV4cCI6MjExMzM3MDY5N30.wkNc4cQuCe3Glt0-zG_9Uyx4aMeU7OEbVHH3XXGXk1Y';
-const sb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(SUPA_URL,SUPA_KEY):null;
+let sb=null;
+function initSb(){if(window.supabase&&window.supabase.createClient){sb=window.supabase.createClient(SUPA_URL,SUPA_KEY);return true}return false}
+initSb();
 const KEY='mu_potengi_v1';
 const initial={routes:[],drivers:[],rides:[]};
 let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
