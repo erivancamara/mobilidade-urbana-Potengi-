@@ -27,6 +27,10 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 .msg.me{align-self:flex-end;background:var(--green2);color:#fff}
 .msg.other{align-self:flex-start;background:#fff;border:1px solid var(--line)}
 .chat-row{display:flex;gap:8px}.chat-row input{flex:1;padding:12px;border:1px solid var(--line);border-radius:11px;font:inherit;min-width:0}.chat-row .btn{width:auto;padding:12px 16px}
+.marcador-veiculo{background:none;border:none}
+.mv{display:flex;align-items:center;gap:4px;background:#fff;border:2px solid #1d6652;border-radius:16px;padding:2px 8px 2px 5px;box-shadow:0 2px 6px rgba(0,0,0,.25);font-size:12px;font-weight:700;color:#123b32;white-space:nowrap}
+.mv-ico{font-size:18px;line-height:1}
+.mv-moto{border-color:#b26a00;color:#7a4a00}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
@@ -183,6 +187,17 @@ function pegarMinhaPos(){
   loadMotoristas();
  },()=>{},{enableHighAccuracy:true,timeout:8000,maximumAge:60000});
 }
+function tipoVeiculo(d){
+ const s=((d.tipo_servico||'')+' '+(d.veiculo||'')).toLowerCase();
+ if(/moto|motot|cg\b|titan|fan\b|biz|pop\b|xre|bros|ybr|factor|start|lead|pcx|nmax|scooter|hornet|twister/.test(s))return 'moto';
+ return 'carro';
+}
+function iconeVeiculo(d){
+ const t=tipoVeiculo(d);
+ const emoji=t==='moto'?'\uD83C\uDFCD':'\uD83D\uDE97';
+ const rotulo=t==='moto'?'Moto':'Carro';
+ return L.divIcon({className:'marcador-veiculo',html:'<div class="mv mv-'+t+'"><span class="mv-ico">'+emoji+'</span><span class="mv-rot">'+rotulo+'</span></div>',iconSize:[70,30],iconAnchor:[35,15],popupAnchor:[0,-16]});
+}
 function haQuanto(iso){const s=Math.max(0,Math.round((Date.now()-new Date(iso).getTime())/1000));if(s<60)return 'agora';const m=Math.round(s/60);return 'há '+m+' min'}
 async function loadMotoristas(){
  if(!sb)return;
@@ -198,14 +213,14 @@ function renderMotoristas(list){
  validosAtuais=validos;
  const el=document.getElementById('motoristasLista');
  if(!validos.length){el.innerHTML='Nenhum motorista online com localização no momento.';idsAnteriores='';if(mapa){Object.keys(marcadores).forEach(k=>{mapa.removeLayer(marcadores[k]);delete marcadores[k]})}return}
- el.innerHTML=validos.map(d=>`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">Online</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.veiculo||'Veículo não informado')}${d.placa?' • '+esc(d.placa):''}</small><small>a ${d.dist<1?Math.round(d.dist*1000)+' m':d.dist.toFixed(1).replace('.',',')+' km'} ${deQuem} • localização ${haQuanto(d.atualizado_em)}</small></div>`).join('');
+ el.innerHTML=validos.map(d=>`<div class="item"><div class="row"><strong>${tipoVeiculo(d)==='moto'?'\uD83C\uDFCD':'\uD83D\uDE97'} ${esc(d.nome)}</strong><span class="status">Online</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.veiculo||'Veículo não informado')}${d.placa?' • '+esc(d.placa):''}</small><small>a ${d.dist<1?Math.round(d.dist*1000)+' m':d.dist.toFixed(1).replace('.',',')+' km'} ${deQuem} • localização ${haQuanto(d.atualizado_em)}</small></div>`).join('');
  if(!mapa)return;
  const ids=validos.map(d=>d.id);
  Object.keys(marcadores).forEach(k=>{if(!ids.includes(k)){mapa.removeLayer(marcadores[k]);delete marcadores[k]}});
  validos.forEach(d=>{
-  const txt=`<strong>${esc(d.nome)}</strong><br>${esc(d.tipo_servico||'')} • ${esc(d.veiculo||'')}<br>a ${d.dist<1?Math.round(d.dist*1000)+' m':d.dist.toFixed(1).replace('.',',')+' km'} ${deQuem}<br>Localização ${haQuanto(d.atualizado_em)}`;
-  if(marcadores[d.id]){marcadores[d.id].setLatLng([d.lat,d.lng]).setPopupContent(txt)}
-  else{marcadores[d.id]=L.marker([d.lat,d.lng]).addTo(mapa).bindPopup(txt)}
+  const txt=`<strong>${esc(d.nome)}</strong><br>${tipoVeiculo(d)==='moto'?'\uD83C\uDFCD Moto':'\uD83D\uDE97 Carro'} • ${esc(d.tipo_servico||'')} • ${esc(d.veiculo||'')}<br>a ${d.dist<1?Math.round(d.dist*1000)+' m':d.dist.toFixed(1).replace('.',',')+' km'} ${deQuem}<br>Localização ${haQuanto(d.atualizado_em)}`;
+  if(marcadores[d.id]){marcadores[d.id].setLatLng([d.lat,d.lng]).setPopupContent(txt).setIcon(iconeVeiculo(d))}
+  else{marcadores[d.id]=L.marker([d.lat,d.lng],{icon:iconeVeiculo(d)}).addTo(mapa).bindPopup(txt)}
  });
  const chave=ids.slice().sort().join(',');
  if(chave!==idsAnteriores){idsAnteriores=chave;enquadrar(validos)}
