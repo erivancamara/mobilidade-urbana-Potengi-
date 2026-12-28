@@ -47,13 +47,28 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 </div></header>
 <main>
 <a class="back" href="index.html">‹ Trocar perfil</a>
-<div class="card" id="cardHoje">
+<div class="card" id="cardLogin">
+<h3>Entrar como motorista</h3>
+<p class="muted" style="margin-top:0">Digite seu telefone ou CPF e a senha que você criou no cadastro.</p>
+<div class="field"><label for="loginId">Telefone ou CPF</label><input id="loginId" inputmode="text" placeholder="(84) 99999-9999 ou CPF"></div>
+<div class="field"><label for="loginSenha">Senha</label><input id="loginSenha" type="password" placeholder="Sua senha"></div>
+<button class="btn" id="btnLogin">Entrar</button>
+<p id="loginMsg" class="notice hidden" style="margin-bottom:0"></p>
+</div>
+<div class="card hidden" id="cardCriarSenha">
+<h3>Criar sua senha</h3>
+<p class="muted" style="margin-top:0">Este cadastro ainda não tem senha. Crie a sua agora para entrar.</p>
+<div class="field"><label for="novaSenha">Nova senha (mínimo 4 caracteres)</label><input id="novaSenha" type="password" placeholder="Crie uma senha"></div>
+<button class="btn" id="btnCriarSenha">Salvar senha e entrar</button>
+<p id="criarSenhaMsg" class="notice hidden" style="margin-bottom:0"></p>
+</div>
+<div class="card hidden" id="cardHoje">
 <h3>Viagens de hoje</h3>
 <div class="row"><div><div class="price" id="hojeTotal">R$ 0,00</div><small class="muted" id="hojeQtd">0 corridas</small></div><span class="pill">Hoje</span></div>
 </div>
 <div id="alertaBairro" class="alerta hidden"></div>
-<section id="motorista">
-<div class="card">
+<section id="motorista" class="hidden">
+<div class="card" id="cardCadastro">
 
 <h3>Cadastro de motorista</h3>
 <p class="muted">Preencha seus dados. O administrador precisará aprovar seu cadastro antes de você receber corridas.</p>
@@ -69,10 +84,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 </div>
 <div class="field"><label for="dcpf">CPF</label><input id="dcpf" placeholder="Somente para cadastro privado"></div>
 <div class="field"><label for="dpix">Chave Pix (para receber o pagamento das corridas)</label><input id="dpix" placeholder="CPF, telefone, e-mail ou chave aleatória"></div>
+<div class="field"><label for="dsenha">Senha de acesso (mínimo 4 caracteres)</label><input id="dsenha" type="password" placeholder="Crie uma senha para entrar na tela do motorista"></div>
 <button class="btn" id="applyDriver">Enviar cadastro para aprovação</button>
 <p id="driverMsg" class="notice hidden" style="margin-bottom:0"></p>
 </div>
-<div class="card"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><button class="btn" id="ativarAvisos" style="margin-top:10px;display:none;background:#1d6652">Ativar avisos</button><p id="avisoMsg" class="muted" style="font-size:12px;margin:6px 0 0"></p><div id="onlineStatus" class="statusbox hidden"></div><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p></div>
+<div class="card"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><button class="btn" id="ativarAvisos" style="margin-top:10px;display:none;background:#1d6652">Ativar avisos</button><p id="avisoMsg" class="muted" style="font-size:12px;margin:6px 0 0"></p><div id="onlineStatus" class="statusbox hidden"></div><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p><button class="btn secondary" id="btnSair" style="margin-top:10px">Sair</button></div>
 <div class="card"><h3>Pedidos de corrida</h3><p class="muted" style="margin-top:0">Os pedidos feitos pelos passageiros aparecem aqui na hora. Toque em Aceitar para ficar com a corrida.</p><div id="rideRequests" class="empty">Nenhum pedido no momento.</div></div>
 <div class="card hidden" id="cardChat">
 <h3>Chat com o passageiro</h3>
@@ -115,19 +131,117 @@ function mensalidadeTexto(d){const v=valorMens(d);if(v==null)return 'Mensalidade
 function updateMensalidadeInfo(){const v=mensalidadeDe(document.getElementById('dtype').value);document.getElementById('mensalidadeInfo').textContent=v==null?'A definir':money(v)+' por mês'}
 document.getElementById('dtype').addEventListener('change',updateMensalidadeInfo);
 updateMensalidadeInfo();
+/* ===== Senha do motorista: guardada no Supabase so como hash (SHA-256 com sal, varias rodadas) ===== */
+const SHA_K=[1116352408,1899447441,3049323471,3921009573,961987163,1508970993,2453635748,2870763221,3624381080,310598401,607225278,1426881987,1925078388,2162078206,2614888103,3248222580,3835390401,4022224774,264347078,604807628,770255983,1249150122,1555081692,1996064986,2554220882,2821834349,2952996808,3210313671,3336571891,3584528711,113926993,338241895,666307205,773529912,1294757372,1396182291,1695183700,1986661051,2177026350,2456956037,2730485921,2820302411,3259730800,3345764771,3516065817,3600352804,4094571909,275423344,430227734,506948616,659060556,883997877,958139571,1322822218,1537002063,1747873779,1955562222,2024104815,2227730452,2361852424,2428436474,2756734187,3204031479,3329325298];
+const SHA_H=[1779033703,3144134277,1013904242,2773480762,1359893119,2600822924,528734635,1541459225];
+function sha256Hex(msg){
+const bytes=new TextEncoder().encode(msg),l=bytes.length;
+const total=((l+9+63)>>6)<<6,m=new Uint8Array(total);
+m.set(bytes);m[l]=0x80;
+const bits=l*8;
+m[total-4]=(bits>>>24)&255;m[total-3]=(bits>>>16)&255;m[total-2]=(bits>>>8)&255;m[total-1]=bits&255;
+const H=SHA_H.slice(),w=new Uint32Array(64);
+for(let off=0;off<total;off+=64){
+for(let i=0;i<16;i++)w[i]=((m[off+i*4]<<24)|(m[off+i*4+1]<<16)|(m[off+i*4+2]<<8)|m[off+i*4+3])>>>0;
+for(let i=16;i<64;i++){
+const s0=((w[i-15]>>>7)|(w[i-15]<<25))^((w[i-15]>>>18)|(w[i-15]<<14))^(w[i-15]>>>3);
+const s1=((w[i-2]>>>17)|(w[i-2]<<15))^((w[i-2]>>>19)|(w[i-2]<<13))^(w[i-2]>>>10);
+w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0;
+}
+let a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+for(let i=0;i<64;i++){
+const S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7));
+const ch=(e&f)^(~e&g);
+const t1=(h+S1+ch+SHA_K[i]+w[i])>>>0;
+const S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10));
+const maj=(a&b)^(a&c)^(b&c);
+const t2=(S0+maj)>>>0;
+h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;
+}
+H[0]=(H[0]+a)>>>0;H[1]=(H[1]+b)>>>0;H[2]=(H[2]+c)>>>0;H[3]=(H[3]+d)>>>0;
+H[4]=(H[4]+e)>>>0;H[5]=(H[5]+f)>>>0;H[6]=(H[6]+g)>>>0;H[7]=(H[7]+h)>>>0;
+}
+return H.map(x=>x.toString(16).padStart(8,'0')).join('');
+}
+const HASH_RODADAS=3000;
+function novoSalt(){let s='';for(let i=0;i<4;i++)s+=Math.floor(Math.random()*0xffffffff).toString(16).padStart(8,'0');return s+Date.now().toString(16)}
+function hashSenha(senha,salt){
+let h=sha256Hex(salt+':'+senha);
+for(let i=0;i<HASH_RODADAS;i++)h=sha256Hex(h+salt);
+return h;
+}
+const soDig=s=>String(s||'').replace(/\D/g,'');
+const LOGADO_KEY='mu_driver_logado';
+function mostrarApp(logado){
+document.getElementById('cardLogin').classList.toggle('hidden',logado);
+document.getElementById('cardCriarSenha').classList.add('hidden');
+document.getElementById('cardHoje').classList.toggle('hidden',!logado);
+document.getElementById('alertaBairro').classList.toggle('hidden',!logado||!document.getElementById('alertaBairro').innerHTML);
+document.getElementById('motorista').classList.toggle('hidden',!logado);
+document.getElementById('cardCadastro').classList.toggle('hidden',logado);
+}
+function sair(){
+localStorage.removeItem('mu_driver_id');localStorage.removeItem(LOGADO_KEY);
+myDriver=null;pedidos=[];if(geoWatch&&navigator.geolocation)navigator.geolocation.clearWatch(geoWatch);geoWatch=null;
+if(geoSend)clearInterval(geoSend);geoSend=null;
+document.getElementById('loginSenha').value='';
+mostrarApp(false);
+}
+document.getElementById('btnSair').onclick=sair;
+let motoristaPendente=null;
+async function acharMotorista(ident){
+const d=soDig(ident);if(!d||!sb)return null;
+const {data,error}=await sb.from('motoristas').select('id,telefone,cpf,senha_hash,senha_salt').limit(1000);
+if(error||!data)return null;
+const igual=(a,b)=>{if(!a||!b)return false;if(a===b)return true;const n=Math.min(a.length,b.length);return n>=8&&a.slice(-n)===b.slice(-n)};
+return data.find(m=>igual(soDig(m.telefone),d)||igual(soDig(m.cpf),d))||null;
+}
+function msgLogin(txt){const el=document.getElementById('loginMsg');el.textContent=txt;el.className='notice';el.classList.remove('hidden')}
+document.getElementById('btnLogin').onclick=async()=>{
+const ident=document.getElementById('loginId').value.trim(),senha=document.getElementById('loginSenha').value;
+if(!ident){msgLogin('Informe seu telefone ou CPF.');return}
+if(!sb){msgLogin('Sem conexao agora. Tente de novo em instantes.');return}
+const btn=document.getElementById('btnLogin');btn.disabled=true;
+try{
+const m=await acharMotorista(ident);
+if(!m){msgLogin('Nao encontrei cadastro com esse telefone ou CPF.');return}
+if(!m.senha_hash||!m.senha_salt){motoristaPendente=m;document.getElementById('cardCriarSenha').classList.remove('hidden');document.getElementById('loginMsg').classList.add('hidden');return}
+if(!senha){msgLogin('Informe a senha.');return}
+if(hashSenha(senha,m.senha_salt)!==m.senha_hash){msgLogin('Senha incorreta. Tente de novo.');return}
+localStorage.setItem('mu_driver_id',m.id);localStorage.setItem(LOGADO_KEY,'1');
+document.getElementById('loginMsg').classList.add('hidden');
+mostrarApp(true);loadMyDriver();loadPedidos();loadHoje();
+}catch(e){msgLogin('Nao consegui entrar agora. Tente de novo.')}
+finally{btn.disabled=false}
+};
+document.getElementById('btnCriarSenha').onclick=async()=>{
+const el=document.getElementById('criarSenhaMsg');
+const senha=document.getElementById('novaSenha').value;
+if(!motoristaPendente){el.textContent='Identifique-se primeiro com telefone ou CPF.';el.classList.remove('hidden');return}
+if(senha.length<4){el.textContent='A senha precisa ter pelo menos 4 caracteres.';el.classList.remove('hidden');return}
+if(!sb){el.textContent='Sem conexao agora.';el.classList.remove('hidden');return}
+const salt=novoSalt(),hash=hashSenha(senha,salt);
+const {error}=await sb.from('motoristas').update({senha_hash:hash,senha_salt:salt}).eq('id',motoristaPendente.id);
+if(error){el.textContent='Nao consegui salvar a senha agora. Tente de novo.';el.classList.remove('hidden');return}
+localStorage.setItem('mu_driver_id',motoristaPendente.id);localStorage.setItem(LOGADO_KEY,'1');
+motoristaPendente=null;document.getElementById('novaSenha').value='';
+mostrarApp(true);loadMyDriver();loadPedidos();loadHoje();
+};
 document.getElementById('applyDriver').onclick=async()=>{
-const name=document.getElementById('dname').value.trim(),phone=document.getElementById('dphone').value.trim(),vehicle=document.getElementById('dvehicle').value.trim(),plate=document.getElementById('dplate').value.trim(),cpf=document.getElementById('dcpf').value.trim(),pix=document.getElementById('dpix').value.trim(),type=document.getElementById('dtype').value;
+const name=document.getElementById('dname').value.trim(),phone=document.getElementById('dphone').value.trim(),vehicle=document.getElementById('dvehicle').value.trim(),plate=document.getElementById('dplate').value.trim(),cpf=document.getElementById('dcpf').value.trim(),pix=document.getElementById('dpix').value.trim(),type=document.getElementById('dtype').value,senha=document.getElementById('dsenha').value;
 if(!name||!phone){alert('Informe nome e telefone.');return}
 if(!pix){alert('Informe sua chave Pix para receber o pagamento.');return}
+if(senha.length<4){alert('Crie uma senha com pelo menos 4 caracteres.');return}
 const m=document.getElementById('driverMsg'),btn=document.getElementById('applyDriver');
 db.drivers.unshift({id:Date.now(),name,phone,type,vehicle,plate,cpf,pix,status:'Pendente'});
 localStorage.setItem(KEY,JSON.stringify(db));
 if(!sb){m.textContent='Cadastro salvo neste aparelho. Sem internet, ele não foi enviado ao administrador.';m.classList.remove('hidden');render();return}
 btn.disabled=true;m.classList.remove('success');m.textContent='Enviando cadastro...';m.classList.remove('hidden');
-const {data,error}=await sb.from('motoristas').insert({nome:name,telefone:phone,tipo_servico:type,veiculo:vehicle,placa:plate,cpf:cpf,pix:pix,ativo:false,mensalidade:mensalidadeDe(type)}).select().single();
+const salt=novoSalt(),hash=hashSenha(senha,salt);
+const {data,error}=await sb.from('motoristas').insert({nome:name,telefone:phone,tipo_servico:type,veiculo:vehicle,placa:plate,cpf:cpf,pix:pix,ativo:false,mensalidade:mensalidadeDe(type),senha_hash:hash,senha_salt:salt}).select().single();
 btn.disabled=false;
 if(error){m.textContent='Não consegui enviar o cadastro agora. Tente de novo em instantes.';m.classList.remove('hidden');return}
-localStorage.setItem('mu_driver_id',data.id);myDriver=data;db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));
+localStorage.setItem('mu_driver_id',data.id);localStorage.setItem(LOGADO_KEY,'1');myDriver=data;db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));
 m.classList.add('success');m.textContent='Cadastro enviado para análise. Você ainda não está habilitado a receber corridas.';m.classList.remove('hidden');
 renderDriver();loadPedidos();
 };
@@ -408,6 +522,7 @@ function idPassageiro(p){
  return `<div class="ident">${foto?`<img src="${esc(foto)}" alt="Foto do passageiro" style="width:56px;height:56px;object-fit:cover;border-radius:50%;border:1px solid #d7e3dd">`:''}<div>${cpf?`<small><strong>CPF:</strong> ${esc(cpf)}</small>`:''}${foto?'<small>Foto enviada pelo passageiro</small>':''}</div></div>`;
 }
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+mostrarApp(localStorage.getItem(LOGADO_KEY)==='1'&&!!localStorage.getItem('mu_driver_id'));
 renderDriver();
 loadMyDriver();
 if(sb){sb.channel('pedidos-motorista').on('postgres_changes',{event:'*',schema:'public',table:'pedidos'},async (payload)=>{if(payload&&payload.eventType==='INSERT'){await refreshDriverForAlert();alertarPedido(payload.new)}loadPedidos()}).on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>loadMyDriver()).subscribe()}
