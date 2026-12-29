@@ -84,6 +84,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <div class="chat-row"><input id="chatInput" placeholder="Escreva uma mensagem..."><button class="btn" id="chatSend">Enviar</button></div>
 </div>
 <a id="waBtn" class="btn secondary hidden" style="margin-top:10px;text-align:center;text-decoration:none;display:block" target="_blank" rel="noopener">Abrir WhatsApp do motorista</a>
+<button id="shareBtn" class="btn secondary hidden" style="margin-top:10px">Compartilhar viagem</button>
 </div>
 <div class="card"><h3>Rotas com preço fixo</h3><div id="passengerRoutes"></div></div>
 <div class="card"><h3>Motoristas online agora</h3>
@@ -376,6 +377,16 @@ const PEDIDO_KEY='mu_meu_pedido';
 let meuPedido=null,motoristaDaCorrida=null,chatCanal=null,chatMsgs=[],chatPedidoId=null;
 function soDigitos(s){return String(s||'').replace(/\D/g,'')}
 function telWhats(t){let d=soDigitos(t);if(!d)return '';if(d.length<=11)d='55'+d;return d}
+function linkAcompanhar(p){
+ const base=location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'');
+ return base+'acompanhar.html?id='+encodeURIComponent(p.id);
+}
+function compartilharViagem(p){
+ const link=linkAcompanhar(p);
+ const texto='Acompanhe minha viagem: '+p.origem+' → '+p.destino;
+ if(navigator.share){navigator.share({title:'Acompanhe minha viagem',text:texto,url:link}).catch(()=>{});return}
+ window.open('https://wa.me/?text='+encodeURIComponent(texto+' — '+link),'_blank');
+}
 function waLink(tel,texto){const d=telWhats(tel);if(!d)return '';return 'https://wa.me/'+d+'?text='+encodeURIComponent(texto)}
 function salvarMeuPedido(p){meuPedido=p;try{if(p)localStorage.setItem(PEDIDO_KEY,JSON.stringify(p));else localStorage.removeItem(PEDIDO_KEY)}catch(e){}}
 async function carregarMeuPedido(){
@@ -452,6 +463,8 @@ function mostrarCorrida(){
  const wa=document.getElementById('waBtn');
  const link=aceito&&motoristaDaCorrida?waLink(motoristaDaCorrida.telefone,'Olá! Sou '+(p.passageiro||'o passageiro')+', da corrida '+p.origem+' → '+p.destino+'.'):'';
  if(link){wa.href=link;wa.classList.remove('hidden')}else{wa.classList.add('hidden')}
+ const sh=document.getElementById('shareBtn');
+ if(sh){if(p.id&&!recusada){sh.classList.remove('hidden');sh.onclick=()=>compartilharViagem(p)}else{sh.classList.add('hidden')}}
  if(aceito&&p.motorista_id){iniciarMapaCorrida()}else{pararMapaCorrida();const mb=document.getElementById('mapaCorridaBox');if(mb)mb.classList.add('hidden')}
 }
 function iniciarChat(pedidoId){
