@@ -319,7 +319,7 @@ if(!id){if(db.drivers.length){db.drivers=[];localStorage.setItem(KEY,JSON.string
 const {data}=await sb.from('motoristas').select('*').eq('id',id).maybeSingle();
 if(onlineBusy)return;
 if(data){myDriver=data;renderDriver();loadPedidos();loadHoje();
-if(myDriver.online){startGeo();if(intentOn()&&document.getElementById('onlineStatus').classList.contains('hidden'))setStatus('Online. Sua localização está sendo enviada aos passageiros.','ok')}
+if(myDriver.online){startGeo();if(intentOn()&&document.getElementById('onlineStatus').classList.contains('hidden'))setStatus('Online. Buscando sua localização...','info')}
 else if(intentOn()&&myDriver.ativo){reassertOnline('o banco apareceu com o status desligado')}
 }
 else{localStorage.removeItem('mu_driver_id');db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));renderDriver()}
@@ -509,6 +509,7 @@ function comTimeout(p,ms){return Promise.race([Promise.resolve(p),new Promise((_
 function pegarPosicao(ms){return new Promise(res=>{let fim=false;const t=setTimeout(()=>{if(!fim){fim=true;res({pos:null,code:3,msg:'tempo esgotado ('+Math.round(ms/1000)+' s)'})}},ms+2000);navigator.geolocation.getCurrentPosition(p=>{if(!fim){fim=true;clearTimeout(t);res({pos:p,code:0,msg:''})}},e=>{if(!fim){fim=true;clearTimeout(t);const c=e&&e.code;const m=c===1?'permissão negada':c===2?'localização indisponível':c===3?'tempo esgotado':'erro desconhecido ('+(e&&e.message||'')+')';res({pos:null,code:c||0,msg:m})}},{enableHighAccuracy:true,timeout:ms,maximumAge:60000})})}
 async function enviarLocalizacao(pos){
 if(!sb||!myDriver||!myDriver.online||!pos)return;
+if(geoDenied)return;
 const lat=pos.coords.latitude,lng=pos.coords.longitude;
 const acc=(pos.coords.accuracy!=null&&isFinite(pos.coords.accuracy))?Math.round(pos.coords.accuracy):null;
 const agoraMs=Date.now();
@@ -529,10 +530,20 @@ if(ruim)geoMsg('⚠️ Precisão muito ruim (±'+acc+' m): o celular está usand
 }catch(e){setStatus('Online, mas erro ao enviar a posição: '+(e&&e.message?e.message:String(e)),'err')}
 }
 let geoRetryTimer=null,geoDenied=false,geoBoa=null;
+function statusSemLocalizacao(){
+setStatus('Online, mas SEM localização: a localização está bloqueada para este site. Os passageiros não veem onde você está. Para liberar: no Chrome, toque no cadeado ao lado do endereço → Permissões → Localização → Permitir.','err');
+}
+async function limparPosicaoNoBanco(){
+geoLast=null;geoBoa=null;
+if(!sb||!myDriver||!myDriver.online)return;
+try{await comTimeout(sb.from('motoristas').update({lat:null,lng:null,precisao:null,atualizado_em:null}).eq('id',myDriver.id),10000);myDriver.lat=null;myDriver.lng=null;myDriver.precisao=null;myDriver.atualizado_em=null;atualizarMapaCorrida()}catch(e){}
+}
 function geoErro(e){
 const c=e&&e.code;
 if(c===1){
 geoDenied=true;
+statusSemLocalizacao();
+limparPosicaoNoBanco();
 geoMsg('Localização bloqueada para este site. Para liberar: no Chrome, toque no cadeado ao lado do endereço → Permissões → Localização → Permitir; e no celular, Configurações → Apps → Chrome → Permissões → Localização → Permitir. Depois toque no botão abaixo.',true);
 }else if(c===2){
 geoMsg('Localização indisponível agora (GPS sem sinal). Tentando de novo sozinho. Se estiver dentro de casa, fique perto de uma janela ou ligue o GPS do celular.',true);
@@ -613,9 +624,9 @@ myDriver.online=v;
 if(v){
 setIntent(true);
 if(!geoLast)geoLast=carregarPosLocal();
-if(geoLast){enviarLocalizacao(geoLast);geoMsg('Usando sua última localização conhecida ('+idadePos(geoLast)+') enquanto o GPS responde...')}
+if(geoLast&&!geoDenied){enviarLocalizacao(geoLast);geoMsg('Usando sua última localização conhecida ('+idadePos(geoLast)+') enquanto o GPS responde...')}
 startGeo();
-setStatus((auto?'Religuei automaticamente: ':'')+'Online. Buscando sua localização...'+'. Só o botão "Ficar offline" desliga.','ok');
+setStatus((auto?'Religuei automaticamente: ':'')+'Online. Buscando sua localização...'+'. Só o botão "Ficar offline" desliga.','info');
 }else{
 stopGeo();
 setStatus('Offline.','ok');
