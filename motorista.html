@@ -36,6 +36,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 .ident{display:flex;gap:10px;align-items:center;margin-top:8px}.ident small{display:block}
 .aviso-banner{position:sticky;top:0;z-index:999;background:#b3261e;color:#fff;padding:12px 14px;text-align:center;font-weight:700;font-size:14px;cursor:pointer}
 .banner-pedido{position:fixed;left:8px;right:8px;top:8px;z-index:1000;background:#1d6652;color:#fff;padding:12px 14px;border-radius:12px;text-align:center;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+.marcador-veiculo{background:none;border:none}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
@@ -608,6 +609,9 @@ function initMapaCorrida(){
  mapaCorrida=L.map('mapaCorrida',{scrollWheelZoom:false}).setView([-5.895,-35.628],12);
  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(mapaCorrida);
 }
+function iconeVeiculoSimples(emoji){
+ return L.divIcon({className:'marcador-veiculo',html:'<span style="font-size:26px;line-height:1">'+emoji+'</span>',iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-16]});
+}
 function iconeCorrida(emoji,cor){
  return L.divIcon({className:'marcador-corrida',html:'<div style="display:flex;align-items:center;gap:4px;background:#fff;border:2px solid '+cor+';border-radius:16px;padding:2px 8px 2px 5px;box-shadow:0 2px 6px rgba(0,0,0,.25);font-size:12px;font-weight:700;color:'+cor+';white-space:nowrap"><span style="font-size:18px;line-height:1">'+emoji+'</span></div>',iconSize:[40,30],iconAnchor:[20,15],popupAnchor:[0,-16]});
 }
@@ -632,8 +636,8 @@ function atualizarMapaCorrida(){
  const dLng=geoLast?geoLast.coords.longitude:(myDriver&&myDriver.lng!=null?Number(myDriver.lng):null);
  const temD=dLat!=null&&dLng!=null&&!isNaN(dLat)&&!isNaN(dLng);
  if(temD){
-  if(!mkMotorista){mkMotorista=L.marker([dLat,dLng],{icon:iconeCorrida(emojiMotorista(),'#1d6652')}).addTo(mapaCorrida).bindPopup('Você (motorista)')}
-  else{mkMotorista.setLatLng([dLat,dLng]);mkMotorista.setIcon(iconeCorrida(emojiMotorista(),'#1d6652'))}
+  if(!mkMotorista){mkMotorista=L.marker([dLat,dLng],{icon:iconeVeiculoSimples(emojiMotorista())}).addTo(mapaCorrida).bindPopup('Você (motorista)')}
+  else{mkMotorista.setLatLng([dLat,dLng]);mkMotorista.setIcon(iconeVeiculoSimples(emojiMotorista()))}
  }
  if(temP){
   if(!mkPassageiro){mkPassageiro=L.marker([pLat,pLng],{icon:iconeCorrida('\uD83E\uDDCD','#b26a00')}).addTo(mapaCorrida).bindPopup('Passageiro: '+esc(minha.passageiro))}

@@ -242,8 +242,7 @@ function tipoVeiculo(d){
 function iconeVeiculo(d){
  const t=tipoVeiculo(d);
  const emoji=t==='moto'?'\uD83C\uDFCD':'\uD83D\uDE97';
- const rotulo=t==='moto'?'Moto':'Carro';
- return L.divIcon({className:'marcador-veiculo',html:'<div class="mv mv-'+t+'"><span class="mv-ico">'+emoji+'</span><span class="mv-rot">'+rotulo+'</span></div>',iconSize:[70,30],iconAnchor:[35,15],popupAnchor:[0,-16]});
+ return L.divIcon({className:'marcador-veiculo',html:'<span class="mv-ico" style="font-size:26px;line-height:1">'+emoji+'</span>',iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-16]});
 }
 let posWatch=null,posPedidoId=null;
 function posicaoRapida(ms){
