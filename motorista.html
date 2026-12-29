@@ -27,6 +27,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 .statusbox.info{background:#e8f0fb;border:1px solid #b9d0ee;color:#1c3f6e}
 .statusbox.ok{background:#e6f6ec;border:1px solid #b7e0c5;color:#1c5c3a}
 .statusbox.err{background:#fdeaea;border:1px solid #f0b4b4;color:#8a1c1c}
+.statusbox.warn{background:#fff6e0;border:1px solid #f0d48a;color:#7a5a00}
 .chat-msgs{max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:10px;background:#f6f9f7;border:1px solid var(--line);border-radius:12px;margin:10px 0}
 .msg{max-width:82%;padding:8px 11px;border-radius:12px;font-size:14px;word-break:break-word}
 .msg small{display:block;font-size:11px;opacity:.7;margin-top:3px}
@@ -510,16 +511,24 @@ async function enviarLocalizacao(pos){
 if(!sb||!myDriver||!myDriver.online||!pos)return;
 const lat=pos.coords.latitude,lng=pos.coords.longitude;
 const acc=(pos.coords.accuracy!=null&&isFinite(pos.coords.accuracy))?Math.round(pos.coords.accuracy):null;
+const agoraMs=Date.now();
+const ruim=acc!=null&&acc>150;
+if(ruim&&geoBoa&&(agoraMs-geoBoa.t)<180000){
+setStatus('Online. Sinal de GPS fraco (precisão ±'+acc+' m). Mantendo a última posição boa (precisão ±'+geoBoa.acc+' m).','warn');
+geoMsg('⚠️ Sinal de GPS fraco agora (precisão ±'+acc+' m). O app está mantendo a última posição boa, de '+Math.round((agoraMs-geoBoa.t)/1000)+' s atrás. Vá para um lugar aberto ou confira se a localização do Chrome está em "Precisa".',true);
+return;
+}
 const agora=new Date().toISOString();
 const quando=(pos.timestamp&&Math.abs(Date.now()-pos.timestamp)<3600000)?new Date(pos.timestamp).toISOString():agora;
 try{const {data,error}=await comTimeout(sb.from('motoristas').update({lat:lat,lng:lng,precisao:acc,atualizado_em:quando,online:true}).eq('id',myDriver.id).select('id'),10000);
 if(error){setStatus('Online, mas erro ao enviar a posição: '+error.message+(error.code?' (código '+error.code+')':''),'err');return}
 if(!data||!data.length){setStatus('Online, mas a posição não foi gravada: nenhuma linha atualizada (id '+myDriver.id+').','err');return}
 myDriver.lat=lat;myDriver.lng=lng;myDriver.atualizado_em=quando;myDriver.precisao=acc;const velha=pos.timestamp&&(Date.now()-pos.timestamp)>120000;geoMsg(velha?'Localização enviada aos passageiros (última conhecida, '+idadePos(pos)+').':'Localização enviada aos passageiros agora.');atualizarMapaCorrida();
-setStatus('Online, posição enviada ('+lat.toFixed(5)+', '+lng.toFixed(5)+(acc!=null?' • precisão ±'+acc+' m':'')+').','ok');
+setStatus('Online, posição enviada ('+lat.toFixed(5)+', '+lng.toFixed(5)+(acc!=null?' • precisão ±'+acc+' m'+(acc>150?' (ruim)':acc>50?' (média)':' (boa)'):'')+').',ruim?'warn':'ok');
+if(ruim)geoMsg('⚠️ Precisão muito ruim (±'+acc+' m): o celular está usando localização aproximada. No Chrome, toque no cadeado ao lado do endereço → Permissões → Localização → escolha "Precisa" (não "Aproximada"). Enquanto isso o carro pode aparecer longe do lugar certo.',true);
 }catch(e){setStatus('Online, mas erro ao enviar a posição: '+(e&&e.message?e.message:String(e)),'err')}
 }
-let geoRetryTimer=null,geoDenied=false;
+let geoRetryTimer=null,geoDenied=false,geoBoa=null;
 function geoErro(e){
 const c=e&&e.code;
 if(c===1){
@@ -548,7 +557,7 @@ function startGeo(){
 if(!navigator.geolocation){geoMsg('Este aparelho não permite localização. Use um celular com GPS e o Chrome.',false);return}
 pedirWakeLock();iniciarKeepAlive();
 if(geoWatch!==null)return;
-geoWatch=navigator.geolocation.watchPosition(p=>{geoLast=p;geoDenied=false;salvarPosLocal(p);geoMsg('');enviarLocalizacao(p)},geoErro,{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+geoWatch=navigator.geolocation.watchPosition(p=>{geoLast=p;geoDenied=false;salvarPosLocal(p);const a=p&&p.coords&&p.coords.accuracy;if(a!=null&&isFinite(a)&&a<=100)geoBoa={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(a),t:Date.now()};if(!(a!=null&&a>150))geoMsg('');enviarLocalizacao(p)},geoErro,{enableHighAccuracy:true,maximumAge:0,timeout:30000});
 if(!geoSend)geoSend=setInterval(()=>{if(geoLast&&myDriver&&myDriver.online)enviarLocalizacao(geoLast)},15000);
 if(!window.__geoListeners){
 window.__geoListeners=true;
