@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><title>diag2</title></head><body>
+<pre id="o">carregando...</pre>
+<script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script>
+const K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4ZGh3Ynlpd3p1amN0Y2x5d3ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3OTQ2OTcsImV4cCI6MjExMzM3MDY5N30.wkNc4cQuCe3Glt0-zG_9Uyx4aMeU7OEbVHH3XXGXk1Y';
+const URL='https://bxdhwbyiwzujctclywvo.supabase.co';
+const ID='f2813bfa-03c6-47c8-bb6c-847b5398936f';
+const MID='e63d8191-880f-4877-887f-9f7e4e62cce7';
+const H={apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json',Prefer:'return=representation'};
+const U=URL+'/rest/v1/pedidos';
+(async()=>{
+ let out='';
+ try{
+  const r=await fetch(U+'?id=eq.'+ID,{method:'PATCH',headers:H,body:JSON.stringify({status:'aceito'})});
+  out+='RESET '+r.status+'\n';
+ }catch(e){out+='RESET err '+e+'\n'}
+ try{
+  const sb=supabase.createClient(URL,K);
+  const {data,error}=await sb.from('pedidos').update({status:'concluido'}).eq('id',ID).eq('motorista_id',MID).eq('status','aceito').select();
+  out+='SB error='+JSON.stringify(error)+'\nSB data='+JSON.stringify(data)+'\n';
+ }catch(e){out+='SB throw '+e+'\n'}
+ document.getElementById('o').textContent=out;
+})();
+</script></body></html>
