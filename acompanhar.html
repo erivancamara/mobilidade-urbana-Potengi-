@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#123b32">
+<title>Acompanhar viagem | Mobilidade Urbana</title>
+<style>
+:root{--green:#123b32;--green2:#1d6652;--lime:#d9f36a;--bg:#f3f6f4;--ink:#17231f;--muted:#66756e;--line:#dce5df;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:linear-gradient(135deg,var(--green),#1c5c49);color:white;padding:20px 18px 24px;border-radius:0 0 24px 24px}
+.top{max-width:960px;margin:auto}.brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:14px;background:var(--lime);color:var(--green);display:grid;place-items:center;font-size:23px;font-weight:900}.brand h1{font-size:19px;line-height:1.1;margin:0}.brand p{margin:4px 0 0;color:#d6e6df;font-size:12px}
+.hero{margin-top:18px}.hero h2{font-size:23px;margin:0 0 4px}.hero p{margin:0;color:#d6e6df;font-size:14px}
+main{max-width:960px;margin:0 auto;padding:16px 14px 60px}
+.card{background:white;border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 3px 12px #173b2b0a}
+.muted{color:var(--muted)}.hidden{display:none!important}
+.status{font-size:12px;font-weight:800;color:#82540d;background:#fff2d8;padding:4px 9px;border-radius:999px;white-space:nowrap}
+.status.ok{color:#1c654e;background:#eaf4ed}.status.done{color:#1c654e;background:#dff3e6}.status.bad{color:#b3261e;background:#fde8e6}
+.route{font-size:18px;font-weight:800;margin:0 0 4px}
+.driver{display:flex;align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.driver img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:1px solid var(--line)}
+.driver .nome{font-weight:800}.driver small{display:block;color:var(--muted)}
+.live{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:#1c9a5b;box-shadow:0 0 0 0 rgba(28,154,91,.6);animation:pulso 1.6s infinite}
+@keyframes pulso{0%{box-shadow:0 0 0 0 rgba(28,154,91,.55)}70%{box-shadow:0 0 0 9px rgba(28,154,91,0)}100%{box-shadow:0 0 0 0 rgba(28,154,91,0)}}
+#mapa{height:62vh;min-height:340px;border-radius:18px;overflow:hidden;border:1px solid var(--line)}
+.marcador-veiculo{background:none;border:none}
+.pino{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;color:#fff;font-weight:900;font-size:13px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.pino.a{background:#1d6652}.pino.b{background:#c0392b}
+.notice{background:#fff7e8;border:1px solid #f2dfb9;border-radius:12px;padding:12px;color:#72521d;font-size:13px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
+@media(max-width:560px){.hero h2{font-size:21px}.card{padding:14px}}
+</style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body>
+<header>
+<div class="top">
+<div class="brand"><div class="logo">M</div><div><h1>MOBILIDADE URBANA</h1><p>Região Potengi – RN</p></div></div>
+<div class="hero"><h2>Acompanhe a viagem</h2><p id="sub">Carregando a viagem...</p></div>
+</div>
+</header>
+<main>
+<div class="card" id="cardInfo"><div class="muted">Carregando...</div></div>
+<div id="mapa"></div>
+<div class="notice" style="margin-top:14px">Esta página mostra a viagem em tempo real, sem precisar de login. Quem recebeu o link pode acompanhar o trajeto pelo mapa.</div>
+</main>
+<footer>Mobilidade Urbana • Região Potengi – RN</footer>
+<script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const SUPA_URL='https://bxdhwbyiwzujctclywvo.supabase.co';
+const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4ZGh3Ynlpd3p1amN0Y2x5d3ZvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3OTQ2OTcsImV4cCI6MjExMzM3MDY5N30.wkNc4cQuCe3Glt0-zG_9Uyx4aMeU7OEbVHH3XXGXk1Y';
+let sb=null;
+try{if(window.supabase&&window.supabase.createClient)sb=window.supabase.createClient(SUPA_URL,SUPA_KEY)}catch(e){}
+const PEDIDO_ID=(new URLSearchParams(location.search).get('id')||'').trim();
+const CENTRO=[-5.895,-35.628];
+let pedido=null,motorista=null,mapa=null,mkMotorista=null,mkOrigem=null,mkDestino=null,mkPassageiro=null,enquadrado=false,geoFeito=false,geoOrigem=null,geoDestino=null,canalPedido=null,canalMotorista=null,canalMotoristaId=null;
+
+const RURAIS=[["Serra da Tapuia",-6.0943,-35.9426,"v","Sítio Novo"],["Trairi",-6.1514,-35.6902,"v","Serra Caiada"],["Córrego de São Mateus",-6.1035,-35.5483,"v","Boa Saúde"],["Iguatu",-6.0353,-35.8188,"h","Lagoa de Velhos"],["Catolé",-6.1504,-35.7683,"v","Serra Caiada"],["Santo Estevão",-5.98,-35.716,"h","Senador Elói de Souza"],["Sítio Santa Cruz",-6.0563,-35.544,"n","Bom Jesus"],["Quilombo Capoeiras",-5.9964,-35.5292,"v","Bom Jesus"],["São Vicente",-5.8777,-35.6074,"h","São Pedro"],["Traíras",-5.9826,-35.4815,"v","Bom Jesus"],["Ingá",-5.8852,-36.0336,"h","São Tomé"],["Agrovila Furnas",-5.766,-35.7869,"v","Riachuelo"],["Agrovila Arisco",-5.7884,-35.8281,"v","Riachuelo"],["Cajazeiras",-5.9264,-35.5369,"v","Bom Jesus"],["Fazenda Divisão",-5.8158,-35.8349,"f","Riachuelo"],["Vila São Francisco",-5.9781,-36.0282,"h","São Tomé"],["Santa Rosa",-6.0235,-35.9695,"f","Barcelona"],["Formigueiro",-5.9903,-35.9746,"h","Barcelona"],["Malhada Grande",-5.9044,-35.9434,"h","Ruy Barbosa"],["Riacho Fundo",-5.9602,-35.8717,"h","Lagoa de Velhos"],["Umari",-5.9995,-35.4787,"n","Bom Jesus"],["Torrões",-5.9242,-35.5266,"h","Bom Jesus"],["Lagoa de Fora",-5.9361,-35.5607,"h","Bom Jesus"],["Riacho do Feijão",-6,-35.5138,"h","Bom Jesus"],["Mata Verde",-5.947,-35.5184,"h","Bom Jesus"],["Lagoa dos Bezerros",-6.039,-35.5521,"h","Bom Jesus"],["Lagoa do Espinho",-5.9922,-35.496,"h","Bom Jesus"],["Assentamento Zumbi dos Palmares",-5.9908,-35.5045,"h","Bom Jesus"],["Félix Lopes",-6.0468,-35.5524,"h","Bom Jesus"],["As Marias",-5.9335,-35.5465,"n","Bom Jesus"],["Lagoa do Sítio",-6.0003,-35.4971,"v","Bom Jesus"],["Porteiras",-5.992,-35.51,"h","Bom Jesus"],["Assentamento Margarida Alves",-6.0079,-35.4896,"h","Bom Jesus"],["Extrema",-5.9513,-35.9722,"h","Barcelona"],["Pajeú",-5.9494,-35.9533,"h","Barcelona"],["Poço do Serrote",-5.9297,-35.8574,"h","Barcelona"],["Carnaúba",-5.8592,-35.8146,"h","Riachuelo"],["São José",-5.8526,-35.8408,"l","Riachuelo"],["Curimã",-5.868,-35.7781,"h","São Paulo do Potengi"],["Riacho Verde",-5.8645,-35.7536,"h","São Paulo do Potengi"],["Lagoa do Canto",-5.9154,-35.7291,"n","São Paulo do Potengi"],["Pitombeira",-5.9259,-35.6985,"h","São Pedro"],["Curicaça",-5.9089,-35.7918,"n","São Paulo do Potengi"],["Condessa",-5.9049,-35.8077,"h","São Paulo do Potengi"],["Arisco",-5.907,-35.7652,"h","São Paulo do Potengi"],["Santa Rita",-5.9087,-35.7787,"h","São Paulo do Potengi"],["Ubatuba",-5.8728,-35.8591,"h","Riachuelo"],["Várzea Fria",-5.8568,-35.8036,"h","Riachuelo"],["Várzea Fria",-5.8575,-35.7938,"h","São Paulo do Potengi"],["Manjericão",-5.8764,-35.6964,"n","Santa Maria"],["Jurema",-5.8982,-35.8225,"n","São Paulo do Potengi"],["Jandaíra",-5.8841,-35.7259,"h","São Paulo do Potengi"],["Sítio Condessa",-5.8988,-35.818,"h","São Paulo do Potengi"],["Sítio Campo Grande",-5.8809,-35.7805,"h","São Paulo do Potengi"],["Sítio Boa Esperança",-5.8705,-35.7272,"h","São Paulo do Potengi"],["Barra da Condessa",-5.8872,-35.7982,"h","São Paulo do Potengi"],["São Francisco",-5.9127,-35.8139,"h","São Paulo do Potengi"],["Riacho Salgado",-5.969,-35.7217,"h","Senador Elói de Souza"],["Oiteiros",-5.9147,-35.6949,"n","São Pedro"],["Cabaço",-5.9133,-35.7041,"n","São Paulo do Potengi"],["Sítio Potengi",-5.9164,-35.8444,"h","São Paulo do Potengi"],["Oiteiros",-5.9411,-35.6855,"h","São Pedro"],["Mocó",-5.9464,-35.7448,"h","São Paulo do Potengi"],["Meia Légua",-5.9317,-35.7069,"h","São Paulo do Potengi"],["Lagoa da Quixabá",-5.9604,-35.6881,"n","Senador Elói de Souza"],["Cachoeirinha",-5.9445,-35.7471,"n","São Paulo do Potengi"],["Boa Vista",-5.8796,-35.7386,"h","São Paulo do Potengi"],["Assentamento Bela Vista",-5.9052,-35.6883,"h","São Pedro"],["Baixio",-5.9155,-35.7167,"h","São Paulo do Potengi"],["Assentamento Pedra Branca",-5.863,-35.7797,"h","São Paulo do Potengi"],["Arisco de Condessa",-5.9179,-35.766,"n","São Paulo do Potengi"],["Lagoa Comprida",-5.9404,-35.8209,"n","São Paulo do Potengi"],["Pau d’Arco",-5.9534,-35.8084,"h","São Paulo do Potengi"],["Cachoeira",-5.9564,-35.7816,"h","São Paulo do Potengi"],["Coqueiros",-5.9083,-35.6127,"h","São Pedro"],["Umari",-5.9152,-35.6281,"h","São Pedro"],["Serrote",-5.9125,-35.5776,"n","São Pedro"],["Lagoa do Mel",-5.9456,-35.6025,"n","Bom Jesus"],["Lameiro",-5.9382,-35.5814,"h","Bom Jesus"],["Fazenda Furnas",-5.9282,-35.5951,"h","São Pedro"],["Riacho Salgado",-5.8976,-35.6502,"h","São Pedro"],["Riacho do Saco",-5.898,-35.6235,"h","São Pedro"],["Riacho da Cruz",-5.9137,-35.6743,"h","São Pedro"],["Quixabá",-5.9219,-35.6426,"h","São Pedro"],["Telha",-5.8687,-35.5923,"h","São Pedro"],["Muquém",-5.9634,-35.6381,"n","Bom Jesus"],["Lagoa Redonda",-5.9808,-35.6698,"h","Senador Elói de Souza"],["Boa Água",-5.9038,-35.6782,"n","São Pedro"],["Sítio 29",-5.9616,-35.6294,"h","Bom Jesus"],["Lagoa de Fora",-5.917,-35.5863,"n","São Pedro"],["Malhada do Rio",-5.9747,-36.012,"h","São Tomé"],["Tijuaçu",-5.9143,-35.9075,"h","Barcelona"],["Santa Maria II",-5.9512,-35.8949,"h","Barcelona"],["Riacho Fundo II",-5.9372,-35.8707,"n","Barcelona"],["Massapé",-5.9287,-35.9227,"h","Barcelona"],["Caldeirões",-5.9285,-35.9053,"h","Barcelona"],["Caiçara",-5.9135,-35.894,"n","Barcelona"],["Belo Monte",-5.9185,-35.853,"h","Barcelona"],["Barradão",-5.9204,-35.9227,"h","Barcelona"],["Boqueirão",-5.9536,-35.9119,"h","Barcelona"],["Santa Rita",-5.9859,-35.9049,"h","Lagoa de Velhos"],["Santa Maria",-5.968,-35.8934,"h","Barcelona"],["Ramada",-5.9682,-35.9464,"h","Barcelona"],["Cotovelo",-5.966,-35.96,"h","Barcelona"],["Boqueirão",-5.9507,-35.9094,"f","Barcelona"]];
+const TIPO_RURAL={v:'vila',h:'zona rural',f:'sítio',l:'localidade rural',n:'comunidade rural'};
+function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function money(v){return 'R$ '+Number(v||0).toFixed(2).replace('.',',')}
+function haQuanto(iso){if(!iso)return 'sem informação';const s=Math.max(0,Math.round((Date.now()-new Date(iso).getTime())/1000));if(s<60)return 'agora';const m=Math.round(s/60);if(m<60)return 'há '+m+' min';const h=Math.round(m/60);return 'há '+h+' h'}
+function tipoVeiculo(d){const s=((d.tipo_servico||'')+' '+(d.veiculo||'')).toLowerCase();if(/moto|motot|cg\b|titan|fan\b|biz|pop\b|xre|bros|ybr|factor|start|lead|pcx|nmax|scooter|hornet|twister/.test(s))return 'moto';return 'carro'}
+function iconeVeiculo(d){const t=tipoVeiculo(d);const emoji=t==='moto'?'\uD83C\uDFCD':'\uD83D\uDE97';return L.divIcon({className:'marcador-veiculo',html:'<span style="font-size:28px;line-height:1">'+emoji+'</span>',iconSize:[32,32],iconAnchor:[16,16],popupAnchor:[0,-16]})}
+function pino(txt,cls){return L.divIcon({className:'',html:'<div class="pino '+cls+'">'+txt+'</div>',iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-16]})}
+function distKm(a,b){const R=6371,dLat=(b[0]-a[0])*Math.PI/180,dLng=(b[1]-a[1])*Math.PI/180,la1=a[0]*Math.PI/180,la2=b[0]*Math.PI/180;const x=Math.sin(dLat/2)**2+Math.cos(la1)*Math.cos(la2)*Math.sin(dLng/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+
+async function geocode(q){
+ const nq=norm(q);
+ const local=RURAIS.find(r=>norm(r[0])===nq)||RURAIS.find(r=>norm(r[0]).length>=4&&nq.includes(norm(r[0])));
+ if(local)return {lat:local[1],lon:local[2],name:local[0]};
+ let qq=q;if(!/rn|rio grande do norte/i.test(qq))qq+=', Rio Grande do Norte';
+ const url='https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=br&addressdetails=1&viewbox=-36.7,-5.4,-35.1,-6.5&bounded=0&q='+encodeURIComponent(qq);
+ const r=await fetch(url,{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('geocode');const j=await r.json();if(!j.length)throw new Error('notfound');
+ const dentro=j.find(x=>{const la=Number(x.lat),lo=Number(x.lon);return la<=-5.4&&la>=-6.5&&lo>=-36.7&&lo<=-35.1});
+ const p=dentro||j[0];return {lat:Number(p.lat),lon:Number(p.lon),name:p.display_name};
+}
+
+function initMapa(){
+ if(!window.L||mapa)return;
+ mapa=L.map('mapa',{scrollWheelZoom:false}).setView(CENTRO,12);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(mapa);
+}
+
+function enquadrar(){
+ if(!mapa)return;
+ const pts=[];
+ if(geoOrigem)pts.push([geoOrigem.lat,geoOrigem.lon]);
+ if(geoDestino)pts.push([geoDestino.lat,geoDestino.lon]);
+ if(motorista&&motorista.lat!=null&&motorista.lng!=null)pts.push([Number(motorista.lat),Number(motorista.lng)]);
+ if(pedido&&pedido.plat!=null&&pedido.plng!=null)pts.push([Number(pedido.plat),Number(pedido.plng)]);
+ if(!pts.length)return;
+ if(pts.length===1){mapa.setView(pts[0],15);return}
+ mapa.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:16});
+}
+
+async function geocodificar(){
+ if(geoFeito||!pedido)return;geoFeito=true;
+ try{geoOrigem=await geocode(pedido.origem)}catch(e){geoOrigem=null}
+ await new Promise(r=>setTimeout(r,1100));
+ try{geoDestino=await geocode(pedido.destino)}catch(e){geoDestino=null}
+ desenharPontos();
+}
+
+function desenharPontos(){
+ if(!mapa)return;
+ if(geoOrigem&&!mkOrigem)mkOrigem=L.marker([geoOrigem.lat,geoOrigem.lon],{icon:pino('A','a')}).addTo(mapa).bindPopup('<strong>Origem</strong><br>'+esc(pedido.origem));
+ if(geoDestino&&!mkDestino)mkDestino=L.marker([geoDestino.lat,geoDestino.lon],{icon:pino('B','b')}).addTo(mapa).bindPopup('<strong>Destino</strong><br>'+esc(pedido.destino));
+ if(pedido&&pedido.plat!=null&&pedido.plng!=null){
+  const pos=[Number(pedido.plat),Number(pedido.plng)];
+  if(!mkPassageiro)mkPassageiro=L.circleMarker(pos,{radius:7,color:'#123b32',weight:2,fillColor:'#1d6652',fillOpacity:.9}).addTo(mapa).bindPopup('Passageiro');
+  else mkPassageiro.setLatLng(pos);
+ }
+ if(!enquadrado&&(geoOrigem||geoDestino||motorista)){enquadrar();enquadrado=true}
+}
+
+function render(){
+ const info=document.getElementById('cardInfo'),sub=document.getElementById('sub');
+ if(!pedido){info.innerHTML='<div class="muted">Viagem não encontrada. Confira se o link está completo.</div>';sub.textContent='Viagem não encontrada';return}
+ const p=pedido,concluida=p.status==='concluido',aceito=p.status==='aceito',recusada=!aceito&&!concluida&&(p.recusas>0);
+ sub.textContent=p.origem+' → '+p.destino;
+ let st=concluida?'<span class="status done">Viagem concluída</span>':aceito?'<span class="status ok">Motorista a caminho</span>':recusada?'<span class="status bad">Motorista recusou</span>':'<span class="status">Aguardando motorista</span>';
+ let h='<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div class="route">'+esc(p.origem)+' → '+esc(p.destino)+'</div>'+st+'</div>';
+ h+='<div class="muted" style="font-size:13px">'+esc(p.tipo_servico||'')+(p.valor!=null?' • '+money(p.valor):'')+'</div>';
+ if(concluida)h+='<div style="color:#1c654e;font-weight:700;margin-top:8px">Viagem concluída. Obrigado por viajar com a Mobilidade Urbana!</div>';
+ if(recusada)h+='<div style="color:#b3261e;font-weight:700;margin-top:8px">O motorista não aceitou esta corrida.</div>';
+ if(motorista){
+  h+='<div class="driver">'+(motorista.foto_url?'<img src="'+esc(motorista.foto_url)+'" alt="Foto do motorista">':'')+'<div><div class="nome">'+esc(motorista.nome)+'</div><small>'+esc(motorista.veiculo||'')+(motorista.placa?' • '+esc(motorista.placa):'')+'</small></div></div>';
+ }
+ if(aceito&&motorista){
+  const posOk=motorista.lat!=null&&motorista.lng!=null;
+  h+='<div class="live"><span class="dot"></span><span>'+(posOk?'Localização do motorista '+haQuanto(motorista.atualizado_em)+' • atualiza sozinho a cada 5 s':'O motorista ainda não está enviando a localização')+'</span></div>';
+ }else if(!concluida&&!recusada){
+  h+='<div class="live"><span class="dot"></span><span>Atualizando sozinho a cada 5 s</span></div>';
+ }
+ info.innerHTML=h;
+
+ if(mapa){
+  if(motorista&&motorista.lat!=null&&motorista.lng!=null){
+   const pos=[Number(motorista.lat),Number(motorista.lng)];
+   if(!mkMotorista)mkMotorista=L.marker(pos,{icon:iconeVeiculo(motorista)}).addTo(mapa).bindPopup('<strong>'+esc(motorista.nome)+'</strong><br>'+esc(motorista.veiculo||''));
+   else{mkMotorista.setLatLng(pos).setIcon(iconeVeiculo(motorista))}
+  }
+  desenharPontos();
+ }
+}
+
+async function carregar(){
+ if(!sb||!PEDIDO_ID)return;
+ const {data,error}=await sb.from('pedidos').select('id,passageiro,origem,destino,tipo_servico,valor,status,motorista_id,plat,plng,criado_em,atualizado_em').eq('id',PEDIDO_ID).maybeSingle();
+ if(error||!data){if(!pedido)render();return}
+ pedido=data;
+ try{const rc=await sb.from('recusas').select('id',{count:'exact',head:true}).eq('pedido_id',PEDIDO_ID);if(!rc.error&&rc.count!=null)pedido.recusas=rc.count}catch(e){}
+ if(pedido.motorista_id){
+  const r=await sb.from('motoristas').select('id,nome,veiculo,placa,tipo_servico,lat,lng,atualizado_em,online,foto_url').eq('id',pedido.motorista_id).maybeSingle();
+  if(!r.error&&r.data)motorista=r.data;
+  assinarMotorista(pedido.motorista_id);
+ }
+ render();
+ geocodificar();
+}
+
+function assinarMotorista(id){
+ if(!sb||canalMotoristaId===id)return;
+ if(canalMotorista){try{sb.removeChannel(canalMotorista)}catch(e){}canalMotorista=null}
+ canalMotoristaId=id;
+ try{
+  canalMotorista=sb.channel('acompanhar-motorista-'+id)
+   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'motoristas',filter:'id=eq.'+id},()=>carregar())
+   .subscribe();
+ }catch(e){}
+}
+
+function assinarPedido(){
+ if(!sb||canalPedido)return;
+ try{
+  canalPedido=sb.channel('acompanhar-pedido-'+PEDIDO_ID)
+   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'pedidos',filter:'id=eq.'+PEDIDO_ID},()=>carregar())
+   .subscribe();
+ }catch(e){}
+}
+
+initMapa();
+if(!PEDIDO_ID){render()}
+else{carregar();assinarPedido();setInterval(carregar,5000)}
+</script>
+</body>
+</html>
