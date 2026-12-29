@@ -99,7 +99,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <button class="btn" id="applyDriver">Enviar cadastro para aprovação</button>
 <p id="driverMsg" class="notice hidden" style="margin-bottom:0"></p>
 </div>
-<div class="card" id="cardStatus"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><button class="btn" id="ativarAvisos" style="margin-top:10px;display:none;background:#1d6652">Ativar avisos</button><button class="btn secondary" id="testarAviso" style="margin-top:10px;display:none">Testar aviso</button><p id="avisoMsg" class="muted" style="font-size:12px;margin:6px 0 0"></p><div id="onlineStatus" class="statusbox hidden"></div><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p><div class="field" style="margin-top:12px"><label for="dfotoPerfil">Sua foto de perfil</label><input id="dfotoPerfil" type="file" accept="image/*"><button class="btn secondary" id="btnSalvarFoto" style="margin-top:8px">Salvar minha foto</button></div><button class="btn secondary" id="btnSair" style="margin-top:10px">Sair</button></div>
+<div class="card" id="cardStatus"><h3>Status do cadastro</h3><div id="driverStatus" class="empty">Nenhum cadastro enviado neste aparelho.</div><button class="btn" id="toggleOnline" style="margin-top:10px;display:none">Ficar online</button><button class="btn" id="ativarAvisos" style="margin-top:10px;display:none;background:#1d6652">Ativar avisos</button><button class="btn secondary" id="testarAviso" style="margin-top:10px;display:none">Testar aviso</button><p id="avisoMsg" class="muted" style="font-size:12px;margin:6px 0 0"></p><div id="onlineStatus" class="statusbox hidden"></div><p id="onlineMsg" class="muted" style="font-size:12px;margin-bottom:0"></p><p id="geoMsg" class="muted" style="font-size:12px;margin:4px 0 0"></p><div class="field" id="fotoPerfilBox" style="margin-top:12px"><label for="dfotoPerfil">Sua foto de perfil</label><input id="dfotoPerfil" type="file" accept="image/*"><button class="btn secondary" id="btnSalvarFoto" style="margin-top:8px">Salvar minha foto</button></div><button class="btn secondary hidden" id="btnTrocarFoto" style="margin-top:12px">Trocar minha foto</button><button class="btn secondary" id="btnSair" style="margin-top:10px">Sair</button></div>
 <div class="card hidden" id="cardMapaCorrida">
 <h3>Mapa da corrida</h3>
 <div id="mapaCorrida" style="height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line)"></div>
@@ -236,6 +236,7 @@ btn.disabled=false;btn.textContent='Salvar minha foto';
 if(error){alert('Não consegui salvar a foto agora.');return}
 myDriver.foto_url=url;renderDriver();
 };
+document.getElementById('btnTrocarFoto').onclick=()=>{document.getElementById('fotoPerfilBox').classList.remove('hidden');document.getElementById('btnTrocarFoto').classList.add('hidden')};
 document.getElementById('btnSair').onclick=sair;
 let motoristaPendente=null;
 async function acharMotorista(ident){
@@ -479,9 +480,13 @@ btnOn.style.background=d.online?'#6b7280':'';
 document.getElementById('onlineMsg').textContent=d.ativo?(d.online?'Você está online: os pedidos aparecem aqui e sua localização é enviada aos passageiros. Deixe esta tela aberta: ela fica ligada para a localização não parar.':'Você está offline: os pedidos não aparecem para você e sua localização não é enviada.'):'';
 document.getElementById('driverStatus').innerHTML=`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">${esc(st)}</span></div>${d.foto_url?`<img src="${esc(d.foto_url)}" alt="Sua foto" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:1px solid var(--line);margin:6px 0">`:""}<small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: ${esc(d.pix||'não informada')}</small><small>${esc(mensalidadeTexto(d))}</small><small>id: ${esc(d.id)} • app ${VER}</small>${d.ativo&&!emDia(d)?'<small style="color:#b3261e;font-weight:700">Mensalidade do mês em atraso: você não pode aceitar corridas até regularizar com o administrador.</small>':''}</div>`;
 atualizarBotaoAvisos();
+const fbox=document.getElementById('fotoPerfilBox'),btroca=document.getElementById('btnTrocarFoto');
+if(fbox&&btroca){const temFoto=!!d.foto_url;fbox.classList.toggle('hidden',temFoto);btroca.classList.toggle('hidden',!temFoto)}
 return}
 document.getElementById('driverStatus').innerHTML=db.drivers.length?db.drivers.map(d=>`<div class="item"><strong>${esc(d.name)}</strong><small>${esc(d.type)} • ${esc(d.phone)} • Status: ${esc(d.status)}</small></div>`).join(''):'Nenhum cadastro enviado neste aparelho.';
 atualizarBotaoAvisos();
+const fbox2=document.getElementById('fotoPerfilBox'),btroca2=document.getElementById('btnTrocarFoto');
+if(fbox2&&btroca2){fbox2.classList.remove('hidden');btroca2.classList.add('hidden')}
 }
 function geoMsg(t,comBotao){
 const el=document.getElementById('geoMsg');if(!el)return;

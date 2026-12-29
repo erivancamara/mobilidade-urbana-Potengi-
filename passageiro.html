@@ -54,7 +54,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <div class="field"><label for="pname">Seu nome</label><input id="pname" placeholder="Digite seu nome"></div>
 <div class="field"><label for="pphone">Seu WhatsApp (opcional)</label><input id="pphone" inputmode="tel" placeholder="Ex.: (84) 99999-0000"></div>
 <div class="field"><label for="pcpf">Seu CPF</label><input id="pcpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14"><small id="cpfMsg" class="muted" style="font-size:12px"></small></div>
-<div class="field"><label for="pfoto">Sua foto (selfie)</label><input id="pfoto" type="file" accept="image/*" capture="user"><small class="muted" style="font-size:12px">Sua foto aparece para o motorista junto com o seu CPF mascarado.</small><div id="pfotoSalva" class="hidden" style="align-items:center;gap:10px;margin-top:8px"><img id="pfotoPreview" alt="Sua foto" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:1px solid var(--line)"><small class="muted" style="font-size:12px">Foto já cadastrada. Escolha outra só se quiser trocar.</small></div></div>
+<div class="field"><label for="pfoto">Sua foto (selfie)</label><div id="pfotoInputBox"><input id="pfoto" type="file" accept="image/*" capture="user"></div><button type="button" class="btn secondary hidden" id="btnTrocarFotoPass" style="margin-top:8px">Trocar minha foto</button><small class="muted" style="font-size:12px">Sua foto aparece para o motorista junto com o seu CPF mascarado.</small><div id="pfotoSalva" class="hidden" style="align-items:center;gap:10px;margin-top:8px"><img id="pfotoPreview" alt="Sua foto" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:1px solid var(--line)"><small class="muted" style="font-size:12px">Foto já cadastrada. Escolha outra só se quiser trocar.</small></div></div>
 <div class="grid">
 <div class="field sug"><label for="origin">Local de saída</label><input id="origin" autocomplete="off" placeholder="Ex.: Manjericão, Centro, São Paulo do Potengi - RN"><div class="sugestoes" id="sug_origin"></div></div>
 <div class="field sug"><label for="destination">Destino</label><input id="destination" autocomplete="off" placeholder="Ex.: Formigueiro, Barcelona - RN"><div class="sugestoes" id="sug_destination"></div></div>
@@ -186,7 +186,10 @@ function mostrarFotoSalva(url){
  const box=document.getElementById('pfotoSalva'),img=document.getElementById('pfotoPreview');
  if(!box||!img)return;
  if(url){img.src=url;box.classList.remove('hidden');box.style.display='flex'}else{img.removeAttribute('src');box.classList.add('hidden');box.style.display='none'}
+ const inp=document.getElementById('pfotoInputBox'),bt=document.getElementById('btnTrocarFotoPass');
+ if(inp&&bt){inp.classList.toggle('hidden',!!url);bt.classList.toggle('hidden',!url)}
 }
+document.getElementById('btnTrocarFotoPass').onclick=()=>{document.getElementById('pfotoInputBox').classList.remove('hidden');document.getElementById('btnTrocarFotoPass').classList.add('hidden')};
 function preencherPassageiro(p){
  if(!p)return;
  const n=document.getElementById('pname'),t=document.getElementById('pphone'),c=document.getElementById('pcpf');
