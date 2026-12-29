@@ -359,7 +359,7 @@ function iniciarMapaCorrida(){
  const id=meuPedido&&meuPedido.motorista_id;
  if(corridaDriverId!==id){corridaDriverId=id;corridaEnquadrada=false;if(mkCorrida&&mapaCorrida){mapaCorrida.removeLayer(mkCorrida);mkCorrida=null}}
  atualizarMapaCorrida();
- if(!corridaTimer)corridaTimer=setInterval(atualizarMapaCorrida,10000);
+ if(!corridaTimer)corridaTimer=setInterval(atualizarMapaCorrida,5000);
 }
 async function atualizarMapaCorrida(){
  const info=document.getElementById('mapaCorridaInfo');

@@ -128,7 +128,18 @@ const initial={routes:[],drivers:[],rides:[]};
 let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
 let myDriver=null,pedidos=[];
 let geoWatch=null,geoSend=null,geoLast=null,onlineBusy=false;
-const VER='v9';
+let wakeLock=null;
+async function pedirWakeLock(){
+ try{
+  if(!('wakeLock' in navigator))return;
+  if(document.visibilityState!=='visible')return;
+  if(wakeLock&&!wakeLock.released)return;
+  wakeLock=await navigator.wakeLock.request('screen');
+  wakeLock.addEventListener('release',()=>{wakeLock=null});
+ }catch(e){}
+}
+function soltarWakeLock(){try{if(wakeLock){wakeLock.release();wakeLock=null}}catch(e){}}
+const VER='v10';
 const INTENT_KEY='mu_online_intent';
 let reassertAt=0,reassertCount=0,intentTimer=null;
 const intentOn=()=>localStorage.getItem(INTENT_KEY)==='1';
@@ -453,7 +464,7 @@ const btnOn=document.getElementById('toggleOnline');
 btnOn.style.display=d.ativo?'block':'none';
 btnOn.textContent=d.online?'Ficar offline':'Ficar online';
 btnOn.style.background=d.online?'#6b7280':'';
-document.getElementById('onlineMsg').textContent=d.ativo?(d.online?'Você está online: os pedidos aparecem aqui e sua localização é enviada aos passageiros.':'Você está offline: os pedidos não aparecem para você e sua localização não é enviada.'):'';
+document.getElementById('onlineMsg').textContent=d.ativo?(d.online?'Você está online: os pedidos aparecem aqui e sua localização é enviada aos passageiros. Deixe esta tela aberta: ela fica ligada para a localização não parar.':'Você está offline: os pedidos não aparecem para você e sua localização não é enviada.'):'';
 document.getElementById('driverStatus').innerHTML=`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">${esc(st)}</span></div>${d.foto_url?`<img src="${esc(d.foto_url)}" alt="Sua foto" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:1px solid var(--line);margin:6px 0">`:""}<small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: ${esc(d.pix||'não informada')}</small><small>${esc(mensalidadeTexto(d))}</small><small>id: ${esc(d.id)} • app ${VER}</small>${d.ativo&&!emDia(d)?'<small style="color:#b3261e;font-weight:700">Mensalidade do mês em atraso: você não pode aceitar corridas até regularizar com o administrador.</small>':''}</div>`;
 atualizarBotaoAvisos();
 return}
@@ -515,17 +526,19 @@ startGeo();
 }
 function startGeo(){
 if(!navigator.geolocation){geoMsg('Este aparelho não permite localização. Use um celular com GPS e o Chrome.',false);return}
+pedirWakeLock();iniciarKeepAlive();
 if(geoWatch!==null)return;
 geoWatch=navigator.geolocation.watchPosition(p=>{geoLast=p;geoDenied=false;salvarPosLocal(p);geoMsg('');enviarLocalizacao(p)},geoErro,{enableHighAccuracy:true,maximumAge:15000,timeout:30000});
 if(!geoSend)geoSend=setInterval(()=>{if(geoLast&&myDriver&&myDriver.online)enviarLocalizacao(geoLast)},15000);
 if(!window.__geoListeners){
 window.__geoListeners=true;
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&myDriver&&myDriver.online){if(geoLast)enviarLocalizacao(geoLast);if(!geoDenied)geoForcar()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&myDriver&&myDriver.online){pedirWakeLock();if(geoLast)enviarLocalizacao(geoLast);if(!geoDenied)geoForcar()}});
 window.addEventListener('focus',()=>{if(geoLast&&myDriver&&myDriver.online)enviarLocalizacao(geoLast)});
 setInterval(()=>{if(myDriver&&myDriver.online)loadPedidos()},10000);
 }
 }
 function stopGeo(){
+soltarWakeLock();
 if(geoWatch!==null){try{navigator.geolocation.clearWatch(geoWatch)}catch(e){}geoWatch=null}
 if(geoSend){clearInterval(geoSend);geoSend=null}
 if(geoRetryTimer){clearTimeout(geoRetryTimer);geoRetryTimer=null}
@@ -748,6 +761,7 @@ intentTimer=setInterval(()=>{if(intentOn()&&myDriver&&myDriver.ativo&&!myDriver.
 document.addEventListener('visibilitychange',()=>{
 if(document.visibilityState==='visible'){
 if(avisosSalvos){try{unlockAudio();iniciarKeepAlive()}catch(e){}}
+if(myDriver&&myDriver.online)pedirWakeLock();
 if(sb&&myDriver){loadMyDriver();loadPedidos()}
 if(sb&&(!pedidosCanal||pedidosCanal.state!=='joined'))assinarPedidos();
 atualizarBotaoAvisos();
