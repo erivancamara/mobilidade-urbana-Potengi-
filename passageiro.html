@@ -75,6 +75,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <h3>Sua corrida</h3>
 <div id="corridaInfo"></div>
 <div id="mapaCorridaBox" class="hidden" style="margin-top:10px">
+<div id="mapaCorridaAviso" class="hidden" style="background:#fee2e2;border:1px solid #dc2626;color:#7f1d1d;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:700;margin-bottom:6px"></div>
 <div id="mapaCorrida" style="height:280px;border-radius:14px;overflow:hidden;border:1px solid var(--line)"></div>
 <small id="mapaCorridaInfo" class="muted" style="display:block;margin-top:6px"></small>
 </div>
@@ -337,7 +338,7 @@ function renderMotoristas(list){
  validosAtuais=validos;
  const el=document.getElementById('motoristasLista');
  if(!validos.length){el.innerHTML='Nenhum motorista online com localização no momento.';idsAnteriores='';if(mapa){Object.keys(marcadores).forEach(k=>{mapa.removeLayer(marcadores[k]);delete marcadores[k]})}return}
- el.innerHTML=validos.map(d=>`<div class="item"><div class="row"><div style="display:flex;align-items:center;gap:8px">${d.foto_url?`<img src="${esc(d.foto_url)}" alt="Foto do motorista" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:1px solid var(--line)">`:''}<strong>${tipoVeiculo(d)==='moto'?'\uD83C\uDFCD':'\uD83D\uDE97'} ${esc(d.nome)}</strong></div><span class="status">Online</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.veiculo||'Veículo não informado')}${d.placa?' • '+esc(d.placa):''}</small><small>a ${d.dist<1?Math.round(d.dist*1000)+' m':d.dist.toFixed(1).replace('.',',')+' km'} ${deQuem} • localização ${haQuanto(d.atualizado_em)}</small></div>`).join('');
+ el.innerHTML=validos.map(d=>`<div class="item"><div class="row"><div style="display:flex;align-items:center;gap:8px">${d.foto_url?`<img src="${esc(d.foto_url)}" alt="Foto do motorista" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:1px solid var(--line)">`:''}<strong>${tipoVeiculo(d)==='moto'?'\uD83C\uDFCD':'\uD83D\uDE97'} ${esc(d.nome)}</strong></div><span class="status">Online</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.veiculo||'Veículo não informado')}${d.placa?' • '+esc(d.placa):''}</small><small>a ${d.dist<1?Math.round(d.dist*1000)+' m':d.dist.toFixed(1).replace('.',',')+' km'} ${deQuem} • ${(Date.now()-new Date(d.atualizado_em).getTime()>60000)?'<span style="color:#b3261e;font-weight:700">⚠️ localização desatualizada ('+haQuanto(d.atualizado_em)+')</span>':'localização '+haQuanto(d.atualizado_em)}</small></div>`).join('');
  if(!mapa)return;
  const ids=validos.map(d=>d.id);
  Object.keys(marcadores).forEach(k=>{if(!ids.includes(k)){mapa.removeLayer(marcadores[k]);delete marcadores[k]}});
@@ -355,6 +356,38 @@ pegarMinhaPos();
 loadMotoristas();
 setInterval(loadMotoristas,15000);
 if(sb){sb.channel('motoristas-live').on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>{loadMotoristas();if(meuPedido&&meuPedido.status==='aceito')atualizarMapaCorrida()}).subscribe()}
+
+/* ===== Se este aparelho está logado como motorista online, esta tela também envia a posição do motorista ===== */
+let posMotWatch=null,posMotId=null,posMotUltimo=0,posMotBusy=false;
+function motoristaLogadoId(){try{if(localStorage.getItem('mu_driver_logado')!=='1')return null;return localStorage.getItem('mu_driver_id')||null}catch(e){return null}}
+function pararPosMotorista(){
+ if(posMotWatch!==null){try{navigator.geolocation.clearWatch(posMotWatch)}catch(e){}posMotWatch=null}
+ posMotId=null;
+}
+function enviarPosMotorista(p){
+ if(!sb||!posMotId||!p||!p.coords)return;
+ const agora=Date.now();
+ if(agora-posMotUltimo<8000)return;
+ posMotUltimo=agora;
+ sb.from('motoristas').update({lat:p.coords.latitude,lng:p.coords.longitude,atualizado_em:new Date().toISOString()}).eq('id',posMotId).then(()=>{}).catch(()=>{});
+}
+async function checarMotoristaLogado(){
+ if(!sb||posMotBusy)return;
+ const id=motoristaLogadoId();
+ if(!id){pararPosMotorista();return}
+ posMotBusy=true;
+ try{
+  const {data,error}=await sb.from('motoristas').select('id,online,ativo').eq('id',id).maybeSingle();
+  if(error||!data||!data.online||!data.ativo){pararPosMotorista();return}
+  posMotId=id;
+  if(posMotWatch===null&&navigator.geolocation){
+   posMotWatch=navigator.geolocation.watchPosition(p=>enviarPosMotorista(p),()=>{},{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+  }
+ }catch(e){}finally{posMotBusy=false}
+}
+checarMotoristaLogado();
+setInterval(checarMotoristaLogado,15000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checarMotoristaLogado()});
 
 async function loadAlertas(){
  if(!sb)return;
@@ -443,7 +476,12 @@ async function atualizarMapaCorrida(){
   corridaEnquadrada=true;
  }
  const d=minhaPos?distKm(minhaPos,pos):null;
- if(info)info.textContent='Seu motorista '+data.nome+' • localização '+haQuanto(data.atualizado_em)+(d!=null?' • a '+(d<1?Math.round(d*1000)+' m':d.toFixed(1).replace('.',',')+' km')+' de você':'');
+ const idadeMs=data.atualizado_em?Date.now()-new Date(data.atualizado_em).getTime():Infinity;
+ const velha=!(idadeMs<=60000);
+ const aviso=document.getElementById('mapaCorridaAviso');
+ if(aviso){if(velha){aviso.textContent='⚠️ Localização do motorista desatualizada: enviada '+haQuanto(data.atualizado_em)+'. O carro pode não estar mais aí.';aviso.classList.remove('hidden')}else{aviso.classList.add('hidden')}}
+ const texto='Seu motorista '+data.nome+' • localização '+haQuanto(data.atualizado_em)+(d!=null?' • a '+(d<1?Math.round(d*1000)+' m':d.toFixed(1).replace('.',',')+' km')+' de você':'');
+ if(info){if(velha){info.innerHTML='<span style="color:#b3261e;font-weight:700">⚠️ Localização desatualizada ('+haQuanto(data.atualizado_em)+')</span><br>'+esc(texto)}else info.textContent=texto}
 }
 function mostrarCorrida(){
  const card=document.getElementById('cardCorrida');

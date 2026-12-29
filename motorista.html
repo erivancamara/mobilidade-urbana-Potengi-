@@ -549,8 +549,9 @@ geoWatch=navigator.geolocation.watchPosition(p=>{geoLast=p;geoDenied=false;salva
 if(!geoSend)geoSend=setInterval(()=>{if(geoLast&&myDriver&&myDriver.online)enviarLocalizacao(geoLast)},15000);
 if(!window.__geoListeners){
 window.__geoListeners=true;
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&myDriver&&myDriver.online){pedirWakeLock();if(geoLast)enviarLocalizacao(geoLast);if(!geoDenied)geoForcar()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&myDriver&&myDriver.online){pedirWakeLock();if(geoLast)enviarLocalizacao(geoLast);if(!geoDenied)geoForcar();loadPedidos()}});
 window.addEventListener('focus',()=>{if(geoLast&&myDriver&&myDriver.online)enviarLocalizacao(geoLast)});
+window.addEventListener('pageshow',()=>{if(myDriver&&myDriver.online){if(geoLast)enviarLocalizacao(geoLast);if(!geoDenied)geoForcar();loadPedidos()}});
 setInterval(()=>{if(myDriver&&myDriver.online)loadPedidos()},10000);
 }
 }
