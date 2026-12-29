@@ -23,6 +23,13 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 .mk-dot{width:9px;height:9px;border-radius:50%;background:#9aa8a1;flex:0 0 auto}
 .mk-on{border-color:#1d6652;color:#123b32}
 .mk-on .mk-dot{background:#22a06b}
+.sos-banner{position:sticky;top:0;z-index:1000;background:#c81e1e;color:#fff;text-align:center;font-weight:900;padding:12px;border-radius:12px;margin-bottom:12px;cursor:pointer;animation:sosBlink 1s infinite}
+@keyframes sosBlink{50%{background:#8f1414}}
+.sos-card{border:2px solid #dc2626;background:#fff5f5}
+.sos-card h3{color:#8a1c1c}
+.sos-item{border:1px solid #f0b4b4;background:#fff;border-radius:12px;padding:12px;margin-bottom:10px}
+.sos-item .sos-hora{font-weight:900;color:#8a1c1c;font-size:16px}
+.sos-item a{color:#1c3f6e;font-weight:700}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -45,6 +52,12 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 </section>
 <section id="admin" class="hidden">
 <div class="notice">Painel protegido por senha. Os dados ficam salvos no banco (Supabase) e aparecem em todos os aparelhos.</div>
+<div class="sos-banner hidden" id="sosBanner" onclick="document.getElementById('sosCard').scrollIntoView({behavior:'smooth'})">🚨 ALERTA DE EMERGÊNCIA DE MOTORISTA</div>
+<div class="card sos-card hidden" id="sosCard">
+<h3>🚨 Alertas de emergência dos motoristas</h3>
+<p class="muted" style="font-size:12px;margin:0 0 8px">Pedidos de socorro enviados pelo botão vermelho da tela do motorista. Toque em "Marcar como resolvido" quando o caso estiver atendido.</p>
+<div id="sosLista"></div>
+</div>
 <div class="card">
 <h3>Alerta de bairro perigoso</h3>
 <p class="muted" style="font-size:12px">O alerta aparece em destaque na tela do passageiro e na do motorista.</p>
@@ -238,6 +251,67 @@ const cpfFmt=c=>{const d=String(c||'').replace(/\D/g,'');if(d.length!==11)return
 const telFmt=t=>{const d=String(t||'').replace(/\D/g,'');if(d.length===11)return '('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7);if(d.length===10)return '('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6);return esc(t||'')};
 render();
 if(sb){sb.channel('admin-live').on('postgres_changes',{event:'*',schema:'public',table:'pedidos'},()=>loadAll()).on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>loadAll()).on('postgres_changes',{event:'*',schema:'public',table:'passageiros'},()=>loadAll()).subscribe()}
+
+/* ===== Alertas de emergência dos motoristas ===== */
+let sosLista=[],sosVistos=null,audioCtxAdmin=null;
+function unlockAudioAdmin(){try{if(!audioCtxAdmin){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtxAdmin=new AC()}if(audioCtxAdmin&&audioCtxAdmin.state==='suspended')audioCtxAdmin.resume()}catch(e){}}
+document.addEventListener('click',unlockAudioAdmin);
+function tocarSos(){
+ try{
+  unlockAudioAdmin();
+  if(!audioCtxAdmin||audioCtxAdmin.state!=='running')return;
+  const t0=audioCtxAdmin.currentTime;
+  for(let i=0;i<6;i++){
+   const o=audioCtxAdmin.createOscillator(),g=audioCtxAdmin.createGain();
+   o.type='square';o.frequency.setValueAtTime(i%2?660:990,t0+i*0.35);
+   g.gain.setValueAtTime(0.0001,t0+i*0.35);
+   g.gain.exponentialRampToValueAtTime(0.4,t0+i*0.35+0.02);
+   g.gain.exponentialRampToValueAtTime(0.0001,t0+i*0.35+0.3);
+   o.connect(g);g.connect(audioCtxAdmin.destination);
+   o.start(t0+i*0.35);o.stop(t0+i*0.35+0.32);
+  }
+ }catch(e){}
+ try{if(navigator.vibrate)navigator.vibrate([500,200,500,200,500])}catch(e){}
+}
+async function loadSos(){
+ if(!sb)return;
+ const {data,error}=await sb.from('alertas_motorista').select('*').eq('resolvido',false).order('criado_em',{ascending:false}).limit(20);
+ if(error||!data)return;
+ if(sosVistos){
+  const chegou=data.filter(a=>!sosVistos[a.id]);
+  if(chegou.length)tocarSos();
+ }else{
+  const recente=data.some(a=>Date.now()-new Date(a.criado_em).getTime()<180000);
+  if(recente)tocarSos();
+ }
+ const ids={};data.forEach(a=>ids[a.id]=true);
+ sosVistos=ids;sosLista=data;
+ renderSos();
+}
+function renderSos(){
+ const card=document.getElementById('sosCard'),lista=document.getElementById('sosLista'),banner=document.getElementById('sosBanner');
+ if(!card)return;
+ if(!sosLista.length){card.classList.add('hidden');banner.classList.add('hidden');document.title='Administração | Mobilidade Urbana';return}
+ card.classList.remove('hidden');banner.classList.remove('hidden');
+ banner.textContent='🚨 ALERTA DE EMERGÊNCIA DE MOTORISTA ('+sosLista.length+') — toque para ver';
+ document.title='🚨 ALERTA ('+sosLista.length+') | Administração';
+ lista.innerHTML=sosLista.map(a=>{
+  const quando=a.criado_em?new Date(a.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+  const pos=a.lat!=null&&a.lng!=null?`<a href="https://www.google.com/maps?q=${a.lat},${a.lng}" target="_blank" rel="noopener">Ver no mapa (${Number(a.lat).toFixed(5)}, ${Number(a.lng).toFixed(5)})</a>`:'<span class="muted">sem localização</span>';
+  const tel=a.motorista_telefone?`<a href="https://wa.me/55${String(a.motorista_telefone).replace(/\D/g,'')}" target="_blank" rel="noopener">${telFmt(a.motorista_telefone)}</a>`:'não informado';
+  const corrida=(a.pedido_id||a.passageiro)?`<div><span>Corrida em andamento</span><b>${esc(a.passageiro||'Passageiro')}${(a.origem||a.destino)?' • '+esc(a.origem||'?')+' → '+esc(a.destino||'?'):''}</b></div>`:'<div><span>Corrida em andamento</span><b>Nenhuma corrida aceita</b></div>';
+  return `<div class="sos-item"><div class="row"><strong class="sos-hora">🚨 ${esc(a.motorista_nome||'Motorista')}</strong><span class="status" style="background:#fde2e2;color:#8a1c1c">${esc(quando)}</span></div><div class="drv"><div><span>Motorista</span><b>${esc(a.motorista_nome||'não informado')}</b></div><div><span>Telefone</span><b>${tel}</b></div>${corrida}<div><span>Localização</span><b>${pos}</b></div></div><button class="btn" style="margin-top:9px;background:#6b7280" onclick="resolverSos('${a.id}')">Marcar como resolvido</button></div>`;
+ }).join('');
+}
+async function resolverSos(id){
+ if(!sb)return;
+ const {error}=await sb.from('alertas_motorista').update({resolvido:true,resolvido_em:new Date().toISOString()}).eq('id',id);
+ if(error){alert('Não consegui marcar como resolvido.');return}
+ loadSos();
+}
+loadSos();
+setInterval(loadSos,15000);
+if(sb){sb.channel('sos-admin').on('postgres_changes',{event:'*',schema:'public',table:'alertas_motorista'},()=>loadSos()).subscribe()}
 </script>
 </body>
 </html>

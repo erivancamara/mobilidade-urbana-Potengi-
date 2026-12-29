@@ -12,7 +12,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
 header{background:linear-gradient(135deg,var(--green),#1c5c49);color:white;padding:22px 18px 26px;border-radius:0 0 24px 24px}
 .top{max-width:960px;margin:auto}.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border-radius:15px;background:var(--lime);color:var(--green);display:grid;place-items:center;font-size:24px;font-weight:900}.brand h1{font-size:20px;line-height:1.1;margin:0}.brand p{margin:4px 0 0;color:#d6e6df;font-size:12px}.hero{margin-top:22px}.hero h2{font-size:25px;margin:0 0 5px}.hero p{margin:0;color:#d6e6df}
-main{max-width:960px;margin:0 auto;padding:16px 14px 90px}.back{display:inline-block;margin:0 0 14px;color:var(--green);font-weight:700;text-decoration:none;font-size:14px}
+main{max-width:960px;margin:0 auto;padding:16px 14px 130px}.back{display:inline-block;margin:0 0 14px;color:var(--green);font-weight:700;text-decoration:none;font-size:14px}
 .card{background:white;border:1px solid var(--line);border-radius:18px;padding:17px;margin-bottom:14px;box-shadow:0 3px 12px #173b2b0a}.card h3{margin:0 0 12px;font-size:17px}.muted{color:var(--muted)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{margin-bottom:12px}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}.field input,.field select{width:100%;padding:12px;border:1px solid var(--line);border-radius:11px;background:white;color:var(--ink);font:inherit}
 .btn{border:0;background:var(--green2);color:white;padding:13px 16px;border-radius:12px;font-weight:800;font:inherit;cursor:pointer;width:100%}.btn:disabled{opacity:.6;cursor:default}.btn.secondary{background:#eaf1ed;color:var(--green)}.btn.warn{background:#fff3df;color:#80500e}
@@ -37,6 +37,13 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 .aviso-banner{position:sticky;top:0;z-index:999;background:#b3261e;color:#fff;padding:12px 14px;text-align:center;font-weight:700;font-size:14px;cursor:pointer}
 .banner-pedido{position:fixed;left:8px;right:8px;top:8px;z-index:1000;background:#1d6652;color:#fff;padding:12px 14px;border-radius:12px;text-align:center;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
 .marcador-veiculo{background:none;border:none}
+.sos-bar{position:fixed;left:0;right:0;bottom:0;z-index:1002;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(255,255,255,0),#fff 35%);}
+.btn-sos{display:block;width:100%;max-width:960px;margin:0 auto;border:0;border-radius:16px;background:#c81e1e;color:#fff;font:900 20px/1.1 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;letter-spacing:.3px;padding:18px 14px;box-shadow:0 6px 18px rgba(200,30,30,.45);cursor:pointer;animation:sosPulse 1.6s infinite}
+.btn-sos:disabled{opacity:.7;animation:none}
+@keyframes sosPulse{0%{box-shadow:0 0 0 0 rgba(200,30,30,.55)}70%{box-shadow:0 0 0 14px rgba(200,30,30,0)}100%{box-shadow:0 0 0 0 rgba(200,30,30,0)}}
+.sos-status{max-width:960px;margin:0 auto 8px;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;line-height:1.35}
+.sos-status.ok{background:#e6f6ec;border:1px solid #b7e0c5;color:#1c5c3a}
+.sos-status.err{background:#fdeaea;border:1px solid #f0b4b4;color:#8a1c1c}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
@@ -111,6 +118,10 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 </section>
 <footer>Mobilidade Urbana • Protótipo inicial • Região Potengi – RN</footer>
 </main>
+<div id="sosBar" class="sos-bar hidden">
+<div id="sosStatus" class="sos-status hidden"></div>
+<button id="btnSos" class="btn-sos" onclick="pedirSocorro()">🚨 PEDIR SOCORRO</button>
+</div>
 <script>
 window.addEventListener('error',function(e){try{var el=document.getElementById('loginMsg');if(el){el.textContent='Erro na pagina: '+(e.message||'falha ao carregar')+' (linha '+(e.lineno||'?')+')';el.className='notice';el.classList.remove('hidden')}}catch(x){}});
 </script>
@@ -202,6 +213,7 @@ document.getElementById('cardCriarSenha').classList.add('hidden');
 document.getElementById('cardHoje').classList.toggle('hidden',!logado);
 document.getElementById('alertaBairro').classList.toggle('hidden',!logado||!document.getElementById('alertaBairro').innerHTML);
 document.getElementById('motorista').classList.remove('hidden');
+const sosBar=document.getElementById('sosBar');if(sosBar)sosBar.classList.toggle('hidden',!logado);
 document.getElementById('cardCadastro').classList.toggle('hidden',logado);
 if(!logado){['cardStatus','cardPedidos','cardMapaCorrida','cardChat'].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.add('hidden')})}
 }
@@ -730,6 +742,31 @@ function idPassageiro(p){
  const cpf=cpfMascarado(p&&p.cpf),foto=p&&p.foto_url;
  if(!cpf&&!foto)return '';
  return `<div class="ident">${foto?`<img src="${esc(foto)}" alt="Foto do passageiro" style="width:56px;height:56px;object-fit:cover;border-radius:50%;border:1px solid #d7e3dd">`:''}<div>${cpf?`<small><strong>CPF:</strong> ${esc(cpf)}</small>`:''}${foto?'<small>Foto enviada pelo passageiro</small>':''}</div></div>`;
+}
+let sosEnviando=false;
+async function pedirSocorro(){
+ if(sosEnviando)return;
+ if(!myDriver){alert('Entre como motorista primeiro.');return}
+ if(!sb){alert('Sem conexão com o banco agora. Tente de novo.');return}
+ if(!confirm('Enviar ALERTA DE EMERGÊNCIA ao administrador?\n\nEle vai receber seu nome, sua localização e a corrida em andamento.'))return;
+ sosEnviando=true;
+ const btn=document.getElementById('btnSos'),st=document.getElementById('sosStatus');
+ btn.disabled=true;btn.textContent='Enviando alerta...';
+ let lat=null,lng=null;
+ try{const r=await pegarPosicao(6000);if(r&&r.pos){lat=r.pos.coords.latitude;lng=r.pos.coords.longitude}}catch(e){}
+ if(lat==null&&geoLast&&geoLast.coords){lat=geoLast.coords.latitude;lng=geoLast.coords.longitude}
+ if(lat==null&&myDriver.lat!=null&&myDriver.lng!=null){lat=Number(myDriver.lat);lng=Number(myDriver.lng)}
+ const corrida=pedidos.find(p=>p.status==='aceito'&&p.motorista_id===myDriver.id)||null;
+ const payload={motorista_id:myDriver.id,motorista_nome:myDriver.nome||'',motorista_telefone:myDriver.telefone||'',lat:lat,lng:lng,pedido_id:corrida?corrida.id:null,passageiro:corrida?corrida.passageiro:null,passageiro_telefone:corrida?corrida.telefone:null,origem:corrida?corrida.origem:null,destino:corrida?corrida.destino:null,mensagem:'Pedido de socorro do motorista'};
+ let error=null;
+ try{const r=await sb.from('alertas_motorista').insert(payload);error=r.error}catch(e){error={message:e&&e.message||'falha de conexão'}}
+ sosEnviando=false;btn.disabled=false;btn.textContent='🚨 PEDIR SOCORRO';
+ if(error){st.className='sos-status err';st.textContent='Não consegui enviar o alerta agora ('+(error.message||'erro')+'). Tente de novo ou ligue para a polícia 190.';st.classList.remove('hidden');return}
+ const hh=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+ st.className='sos-status ok';
+ st.textContent='Alerta enviado às '+hh+'. O administrador foi avisado'+(lat!=null?' com a sua localização':'')+(corrida?' e a corrida de '+(corrida.passageiro||'passageiro'):'')+'.';
+ st.classList.remove('hidden');
+ try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}
 }
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 mostrarApp(localStorage.getItem(LOGADO_KEY)==='1'&&!!localStorage.getItem('mu_driver_id'));
