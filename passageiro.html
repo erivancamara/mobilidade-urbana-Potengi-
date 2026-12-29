@@ -369,7 +369,9 @@ function enviarPosMotorista(p){
  const agora=Date.now();
  if(agora-posMotUltimo<8000)return;
  posMotUltimo=agora;
- sb.from('motoristas').update({lat:p.coords.latitude,lng:p.coords.longitude,atualizado_em:new Date().toISOString()}).eq('id',posMotId).then(()=>{}).catch(()=>{});
+ const acc=(p.coords.accuracy!=null&&isFinite(p.coords.accuracy))?Math.round(p.coords.accuracy):null;
+ const quando=(p.timestamp&&Math.abs(Date.now()-p.timestamp)<3600000)?new Date(p.timestamp).toISOString():new Date().toISOString();
+ sb.from('motoristas').update({lat:p.coords.latitude,lng:p.coords.longitude,precisao:acc,atualizado_em:quando}).eq('id',posMotId).then(()=>{}).catch(()=>{});
 }
 async function checarMotoristaLogado(){
  if(!sb||posMotBusy)return;
@@ -381,7 +383,7 @@ async function checarMotoristaLogado(){
   if(error||!data||!data.online||!data.ativo){pararPosMotorista();return}
   posMotId=id;
   if(posMotWatch===null&&navigator.geolocation){
-   posMotWatch=navigator.geolocation.watchPosition(p=>enviarPosMotorista(p),()=>{},{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+   posMotWatch=navigator.geolocation.watchPosition(p=>enviarPosMotorista(p),()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
   }
  }catch(e){}finally{posMotBusy=false}
 }

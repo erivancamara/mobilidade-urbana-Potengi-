@@ -508,12 +508,15 @@ function comTimeout(p,ms){return Promise.race([Promise.resolve(p),new Promise((_
 function pegarPosicao(ms){return new Promise(res=>{let fim=false;const t=setTimeout(()=>{if(!fim){fim=true;res({pos:null,code:3,msg:'tempo esgotado ('+Math.round(ms/1000)+' s)'})}},ms+2000);navigator.geolocation.getCurrentPosition(p=>{if(!fim){fim=true;clearTimeout(t);res({pos:p,code:0,msg:''})}},e=>{if(!fim){fim=true;clearTimeout(t);const c=e&&e.code;const m=c===1?'permissão negada':c===2?'localização indisponível':c===3?'tempo esgotado':'erro desconhecido ('+(e&&e.message||'')+')';res({pos:null,code:c||0,msg:m})}},{enableHighAccuracy:true,timeout:ms,maximumAge:60000})})}
 async function enviarLocalizacao(pos){
 if(!sb||!myDriver||!myDriver.online||!pos)return;
-const lat=pos.coords.latitude,lng=pos.coords.longitude,agora=new Date().toISOString();
-try{const {data,error}=await comTimeout(sb.from('motoristas').update({lat:lat,lng:lng,atualizado_em:agora,online:true}).eq('id',myDriver.id).select('id'),10000);
+const lat=pos.coords.latitude,lng=pos.coords.longitude;
+const acc=(pos.coords.accuracy!=null&&isFinite(pos.coords.accuracy))?Math.round(pos.coords.accuracy):null;
+const agora=new Date().toISOString();
+const quando=(pos.timestamp&&Math.abs(Date.now()-pos.timestamp)<3600000)?new Date(pos.timestamp).toISOString():agora;
+try{const {data,error}=await comTimeout(sb.from('motoristas').update({lat:lat,lng:lng,precisao:acc,atualizado_em:quando,online:true}).eq('id',myDriver.id).select('id'),10000);
 if(error){setStatus('Online, mas erro ao enviar a posição: '+error.message+(error.code?' (código '+error.code+')':''),'err');return}
 if(!data||!data.length){setStatus('Online, mas a posição não foi gravada: nenhuma linha atualizada (id '+myDriver.id+').','err');return}
-myDriver.lat=lat;myDriver.lng=lng;myDriver.atualizado_em=agora;const velha=pos.timestamp&&(Date.now()-pos.timestamp)>120000;geoMsg(velha?'Localização enviada aos passageiros (última conhecida, '+idadePos(pos)+').':'Localização enviada aos passageiros agora.');atualizarMapaCorrida();
-setStatus('Online, posição enviada ('+lat.toFixed(5)+', '+lng.toFixed(5)+').','ok');
+myDriver.lat=lat;myDriver.lng=lng;myDriver.atualizado_em=quando;myDriver.precisao=acc;const velha=pos.timestamp&&(Date.now()-pos.timestamp)>120000;geoMsg(velha?'Localização enviada aos passageiros (última conhecida, '+idadePos(pos)+').':'Localização enviada aos passageiros agora.');atualizarMapaCorrida();
+setStatus('Online, posição enviada ('+lat.toFixed(5)+', '+lng.toFixed(5)+(acc!=null?' • precisão ±'+acc+' m':'')+').','ok');
 }catch(e){setStatus('Online, mas erro ao enviar a posição: '+(e&&e.message?e.message:String(e)),'err')}
 }
 let geoRetryTimer=null,geoDenied=false;
@@ -545,7 +548,7 @@ function startGeo(){
 if(!navigator.geolocation){geoMsg('Este aparelho não permite localização. Use um celular com GPS e o Chrome.',false);return}
 pedirWakeLock();iniciarKeepAlive();
 if(geoWatch!==null)return;
-geoWatch=navigator.geolocation.watchPosition(p=>{geoLast=p;geoDenied=false;salvarPosLocal(p);geoMsg('');enviarLocalizacao(p)},geoErro,{enableHighAccuracy:true,maximumAge:15000,timeout:30000});
+geoWatch=navigator.geolocation.watchPosition(p=>{geoLast=p;geoDenied=false;salvarPosLocal(p);geoMsg('');enviarLocalizacao(p)},geoErro,{enableHighAccuracy:true,maximumAge:0,timeout:30000});
 if(!geoSend)geoSend=setInterval(()=>{if(geoLast&&myDriver&&myDriver.online)enviarLocalizacao(geoLast)},15000);
 if(!window.__geoListeners){
 window.__geoListeners=true;
@@ -553,6 +556,14 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.addEventListener('focus',()=>{if(geoLast&&myDriver&&myDriver.online)enviarLocalizacao(geoLast)});
 window.addEventListener('pageshow',()=>{if(myDriver&&myDriver.online){if(geoLast)enviarLocalizacao(geoLast);if(!geoDenied)geoForcar();loadPedidos()}});
 setInterval(()=>{if(myDriver&&myDriver.online)loadPedidos()},10000);
+setInterval(()=>{
+if(!myDriver||!myDriver.online)return;
+const t=myDriver.atualizado_em?new Date(myDriver.atualizado_em).getTime():0;
+const el=document.getElementById('geoMsg');
+if(t&&Date.now()-t>90000){
+if(el&&(!el.textContent||el.textContent.indexOf('Sua posição não está sendo enviada')>=0))geoMsg('⚠️ Sua posição não está sendo enviada '+idadePos({timestamp:t})+'. Mantenha esta tela aberta e ligada para o passageiro ver o carro.',true);
+}else if(el&&el.textContent.indexOf('Sua posição não está sendo enviada')>=0){geoMsg('')}
+},10000);
 }
 }
 function stopGeo(){
