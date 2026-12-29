@@ -53,8 +53,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <h3>Solicitar uma viagem</h3>
 <div class="field"><label for="pname">Seu nome</label><input id="pname" placeholder="Digite seu nome"></div>
 <div class="field"><label for="pphone">Seu WhatsApp (opcional)</label><input id="pphone" inputmode="tel" placeholder="Ex.: (84) 99999-0000"></div>
-<div class="field"><label for="pcpf">Seu CPF</label><input id="pcpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14"></div>
-<div class="field"><label for="pfoto">Sua foto (selfie)</label><input id="pfoto" type="file" accept="image/*" capture="user"><small class="muted" style="font-size:12px">Sua foto aparece para o motorista junto com o seu CPF mascarado.</small></div>
+<div class="field"><label for="pcpf">Seu CPF</label><input id="pcpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14"><small id="cpfMsg" class="muted" style="font-size:12px"></small></div>
+<div class="field"><label for="pfoto">Sua foto (selfie)</label><input id="pfoto" type="file" accept="image/*" capture="user"><small class="muted" style="font-size:12px">Sua foto aparece para o motorista junto com o seu CPF mascarado.</small><div id="pfotoSalva" class="hidden" style="align-items:center;gap:10px;margin-top:8px"><img id="pfotoPreview" alt="Sua foto" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:1px solid var(--line)"><small class="muted" style="font-size:12px">Foto já cadastrada. Escolha outra só se quiser trocar.</small></div></div>
 <div class="grid">
 <div class="field sug"><label for="origin">Local de saída</label><input id="origin" autocomplete="off" placeholder="Ex.: Manjericão, Centro, São Paulo do Potengi - RN"><div class="sugestoes" id="sug_origin"></div></div>
 <div class="field sug"><label for="destination">Destino</label><input id="destination" autocomplete="off" placeholder="Ex.: Formigueiro, Barcelona - RN"><div class="sugestoes" id="sug_destination"></div></div>
@@ -177,11 +177,57 @@ if(error)return null;
 const {data}=sb.storage.from('fotos').getPublicUrl(caminho);
 return data&&data.publicUrl?data.publicUrl:null;
 }
+/* ===== Cadastro do passageiro: fica guardado para as próximas viagens ===== */
+const PASSAGEIRO_KEY='mu_passageiro';
+let passageiroSalvo=null;
+function lerPassageiroSalvo(){try{const s=localStorage.getItem(PASSAGEIRO_KEY);if(s)return JSON.parse(s)}catch(e){}return null}
+function salvarPassageiroLocal(p){passageiroSalvo=p;try{if(p)localStorage.setItem(PASSAGEIRO_KEY,JSON.stringify(p));else localStorage.removeItem(PASSAGEIRO_KEY)}catch(e){}}
+function mostrarFotoSalva(url){
+ const box=document.getElementById('pfotoSalva'),img=document.getElementById('pfotoPreview');
+ if(!box||!img)return;
+ if(url){img.src=url;box.classList.remove('hidden');box.style.display='flex'}else{img.removeAttribute('src');box.classList.add('hidden');box.style.display='none'}
+}
+function preencherPassageiro(p){
+ if(!p)return;
+ const n=document.getElementById('pname'),t=document.getElementById('pphone'),c=document.getElementById('pcpf');
+ if(p.nome&&!n.value)n.value=p.nome;
+ if(p.telefone&&!t.value)t.value=p.telefone;
+ if(p.cpf&&!c.value)c.value=mascaraCpf(p.cpf);
+ if(p.foto_url)mostrarFotoSalva(p.foto_url);
+}
+function msgCpf(txt){const el=document.getElementById('cpfMsg');if(el)el.textContent=txt||''}
+async function buscarPassageiroPorCpf(cpf){
+ if(!sb||!cpfValido(cpf))return null;
+ const {data,error}=await sb.from('passageiros').select('*').eq('cpf',cpf).maybeSingle();
+ if(error||!data)return null;
+ salvarPassageiroLocal({cpf:data.cpf,nome:data.nome,telefone:data.telefone||'',foto_url:data.foto_url||''});
+ preencherPassageiro(data);
+ return data;
+}
+async function salvarPassageiroNoBanco(p){
+ if(!sb||!p||!p.cpf)return;
+ const linha={cpf:p.cpf,nome:p.nome,telefone:p.telefone||null,foto_url:p.foto_url||null,atualizado_em:new Date().toISOString()};
+ const {error}=await sb.from('passageiros').upsert(linha,{onConflict:'cpf'});
+ if(!error)return;
+ await sb.from('passageiros').update(linha).eq('cpf',p.cpf);
+}
+passageiroSalvo=lerPassageiroSalvo();
+if(passageiroSalvo){preencherPassageiro(passageiroSalvo);msgCpf('Seus dados já estão preenchidos do seu cadastro.')}
+document.getElementById('pcpf').addEventListener('blur',async e=>{
+ const cpf=soDigitos(e.target.value);
+ if(!cpfValido(cpf))return;
+ if(passageiroSalvo&&passageiroSalvo.cpf===cpf)return;
+ msgCpf('Procurando seu cadastro...');
+ const p=await buscarPassageiroPorCpf(cpf);
+ msgCpf(p?'Cadastro encontrado: seus dados já foram preenchidos.':'');
+});
 document.getElementById('requestRide').onclick=async()=>{
 const name=document.getElementById('pname').value.trim(),phone=document.getElementById('pphone').value.trim(),cpf=soDigitos(document.getElementById('pcpf').value),fotoInput=document.getElementById('pfoto'),from=document.getElementById('origin').value.trim(),to=document.getElementById('destination').value.trim(),km=Number(document.getElementById('distance').value||0),type=document.getElementById('transport').value;
 if(!name||!from||!to){alert('Informe seu nome, local de saída e destino.');return}
 if(!cpfValido(cpf)){alert('Informe um CPF válido (11 dígitos).');return}
-if(!fotoInput.files||!fotoInput.files[0]){alert('Envie uma foto sua (selfie) para o motorista te identificar.');return}
+const fotoNova=fotoInput.files&&fotoInput.files[0];
+const fotoSalva=(passageiroSalvo&&passageiroSalvo.cpf===cpf&&passageiroSalvo.foto_url)||null;
+if(!fotoNova&&!fotoSalva){alert('Envie uma foto sua (selfie) para o motorista te identificar.');return}
 if(!routeMatch(from,to)&&fixedFor(type)===null&&km<=0){alert('Informe a distância estimada em quilômetros.');return}
 const r=routeMatch(from,to),price=estimate(),payment=document.getElementById('payment').value;
 const ride={id:Date.now(),name,from,to,type,km:fixedFor(type)!==null?null:km,price,payment,status:'Aguardando motorista',date:new Date().toLocaleString('pt-BR')};
@@ -190,17 +236,20 @@ const m=document.getElementById('requestMsg'),btn=document.getElementById('reque
 m.classList.remove('success');m.textContent='Enviando sua solicitação aos motoristas...';m.classList.remove('hidden');
 if(!sb){m.textContent='Solicitação registrada neste aparelho. Sem internet, ela não foi enviada aos motoristas.';m.classList.remove('hidden');return}
 btn.disabled=true;
-m.textContent='Enviando sua foto e sua solicitação aos motoristas...';
-const fotoUrl=await enviarFoto(fotoInput.files[0]);
-if(!fotoUrl){btn.disabled=false;m.textContent='Não consegui enviar sua foto agora. Confira a internet e tente de novo.';m.classList.remove('hidden');return}
+m.textContent=fotoNova?'Enviando sua foto e sua solicitação aos motoristas...':'Enviando sua solicitação aos motoristas...';
+let fotoUrl=fotoSalva;
+if(fotoNova){fotoUrl=await enviarFoto(fotoNova);if(!fotoUrl){btn.disabled=false;m.textContent='Não consegui enviar sua foto agora. Confira a internet e tente de novo.';m.classList.remove('hidden');return}}
 const pos=await posicaoRapida(6000);
 const {data,error}=await sb.from('pedidos').insert({passageiro:name,telefone:phone||null,cpf:cpf,foto_url:fotoUrl,origem:from,destino:to,tipo_servico:type,km:fixedFor(type)!==null?null:km,valor:price,status:'pendente',plat:pos?pos.lat:null,plng:pos?pos.lng:null}).select().single();
 btn.disabled=false;
 if(error){m.textContent='Não consegui enviar agora. Sua solicitação ficou salva neste aparelho; tente de novo em instantes.';m.classList.remove('hidden');return}
 ride.status='Enviada aos motoristas';ride.pedidoId=data.id;save();
+salvarPassageiroLocal({cpf,nome:name,telefone:phone||'',foto_url:fotoUrl});mostrarFotoSalva(fotoUrl);msgCpf('Seus dados já estão preenchidos do seu cadastro.');
+salvarPassageiroNoBanco({cpf,nome:name,telefone:phone||'',foto_url:fotoUrl});
 salvarMeuPedido({id:data.id,passageiro:name,telefone:phone||null,cpf:cpf,foto_url:fotoUrl,origem:from,destino:to,tipo_servico:type,valor:price,status:'pendente',plat:pos?pos.lat:null,plng:pos?pos.lng:null});mostrarCorrida();iniciarEnvioPosicao();
 m.classList.add('success');m.textContent='Solicitação enviada aos motoristas. Aguarde o contato de um deles.';m.classList.remove('hidden');
 };
+
 async function loadRoutes(){
 if(!sb)return;
 const {data,error}=await sb.from('rotas').select('*').order('criado_em',{ascending:true});

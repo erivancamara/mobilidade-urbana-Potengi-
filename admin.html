@@ -88,6 +88,11 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 <div id="mapaMotoristasLista" class="empty">Carregando...</div>
 </div>
 <div class="card">
+<h3 id="passageirosTitle">Passageiros cadastrados</h3>
+<p class="muted" style="font-size:12px;margin:0 0 8px">Cadastro guardado de quem já pediu viagem: nome, CPF, telefone e foto. O passageiro já cadastrado não precisa preencher tudo de novo.</p>
+<div id="passageirosLista" class="empty">Carregando...</div>
+</div>
+<div class="card">
 <h3>Solicitações de corrida</h3>
 <div id="rides" class="empty">Nenhuma solicitação registrada.</div>
 </div>
@@ -106,7 +111,7 @@ initSb();
 const KEY='mu_potengi_v1';
 const initial={routes:[],drivers:[],rides:[]};
 let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
-let motoristas=[],pedidos=[];
+let motoristas=[],pedidos=[],passageiros=[];
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const MENSALIDADE={Carro:50,'Mototáxi':30};
 const mensalidadeDe=t=>MENSALIDADE[t]||null;
@@ -130,13 +135,15 @@ loadAll();
 };
 async function loadAll(){
 if(!sb){render();return}
-const [m,p,r]=await Promise.all([
+const [m,p,r,ps]=await Promise.all([
 sb.from('motoristas').select('*').order('criado_em',{ascending:false}),
 sb.from('pedidos').select('*').order('criado_em',{ascending:false}).limit(50),
-sb.from('rotas').select('*').order('criado_em',{ascending:true})
+sb.from('rotas').select('*').order('criado_em',{ascending:true}),
+sb.from('passageiros').select('*').order('atualizado_em',{ascending:false})
 ]);
 if(!m.error&&m.data)motoristas=m.data;
 if(!p.error&&p.data)pedidos=p.data;
+if(!ps.error&&ps.data)passageiros=ps.data;
 if(!r.error&&r.data){db.routes=r.data.map(x=>({id:x.id,from:x.origem,to:x.destino,price:Number(x.preco)}));localStorage.setItem(KEY,JSON.stringify(db))}
 render();
 }
@@ -150,7 +157,9 @@ document.getElementById('approvedDrivers').innerHTML=aprov.map(d=>{const pago=em
 const totalMens=aprov.reduce((s,d)=>s+(valorMens(d)||0),0),recebido=aprov.filter(emDia).reduce((s,d)=>s+(valorMens(d)||0),0),bloq=aprov.filter(d=>!emDia(d)).length;
 document.getElementById('mensalidadeResumo').textContent=aprov.length?`Mensalidade de ${mesLabel(mesAtual())}: ${money(recebido)} recebido de ${money(totalMens)} • ${bloq} bloqueado(s)` : '';
 renderMapaMotoristas();
-document.getElementById('rides').innerHTML=pedidos.map(r=>`<div class="item"><div class="row"><strong>${esc(r.origem)} → ${esc(r.destino)}</strong><span class="status">${esc(r.status)}</span></div><small>${esc(r.passageiro)} • ${esc(r.tipo_servico)} • ${money(r.valor)}${r.km?' • '+String(r.km).replace('.',',')+' km':''} • ${esc((r.criado_em||'').slice(0,16).replace('T',' '))}</small></div>`).join('')||'<div class="empty">Nenhuma solicitação registrada.</div>';
+document.getElementById('passageirosTitle').textContent='Passageiros cadastrados'+(passageiros.length?' ('+passageiros.length+')':'');
+document.getElementById('passageirosLista').innerHTML=passageiros.map(p=>{const viagens=pedidos.filter(r=>String(r.cpf||'')===String(p.cpf||'')).length;return `<div class="item"><div class="row"><div style="display:flex;align-items:center;gap:8px">${p.foto_url?`<img src="${esc(p.foto_url)}" alt="Foto do passageiro" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:1px solid var(--line)">`:''}<strong>${esc(p.nome)}</strong></div><span class="status">${viagens?viagens+' viagem(ns)':'Sem viagens'}</span></div><div class="drv"><div><span>CPF</span><b>${cpfFmt(p.cpf)}</b></div><div><span>Telefone</span><b>${p.telefone?`<a href="https://wa.me/55${String(p.telefone).replace(/\D/g,'')}" target="_blank" rel="noopener">${telFmt(p.telefone)}</a>`:'não informado'}</b></div></div></div>`}).join('')||'<div class="empty">Nenhum passageiro cadastrado ainda.</div>';
+document.getElementById('rides').innerHTML=pedidos.map(r=>`<div class="item"><div class="row"><div style="display:flex;align-items:center;gap:8px">${r.foto_url?`<img src="${esc(r.foto_url)}" alt="Foto do passageiro" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:1px solid var(--line)">`:''}<strong>${esc(r.origem)} → ${esc(r.destino)}</strong></div><span class="status">${esc(r.status)}</span></div><small>${esc(r.passageiro)}${r.cpf?' • CPF '+cpfFmt(r.cpf):''}${r.telefone?' • '+telFmt(r.telefone):''} • ${esc(r.tipo_servico)} • ${money(r.valor)}${r.km?' • '+String(r.km).replace('.',',')+' km':''} • ${esc((r.criado_em||'').slice(0,16).replace('T',' '))}</small></div>`).join('')||'<div class="empty">Nenhuma solicitação registrada.</div>';
 }
 async function deleteRoute(id){
 if(!confirm('Apagar esta rota?'))return;
@@ -225,8 +234,10 @@ function renderMapaMotoristas(){
 }
 setInterval(renderMapaMotoristas,30000);
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const cpfFmt=c=>{const d=String(c||'').replace(/\D/g,'');if(d.length!==11)return esc(c||'');return d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6,9)+'-'+d.slice(9)};
+const telFmt=t=>{const d=String(t||'').replace(/\D/g,'');if(d.length===11)return '('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7);if(d.length===10)return '('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6);return esc(t||'')};
 render();
-if(sb){sb.channel('admin-live').on('postgres_changes',{event:'*',schema:'public',table:'pedidos'},()=>loadAll()).on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>loadAll()).subscribe()}
+if(sb){sb.channel('admin-live').on('postgres_changes',{event:'*',schema:'public',table:'pedidos'},()=>loadAll()).on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>loadAll()).on('postgres_changes',{event:'*',schema:'public',table:'passageiros'},()=>loadAll()).subscribe()}
 </script>
 </body>
 </html>
