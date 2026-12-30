@@ -132,7 +132,9 @@ function render(){
  }
  if(aceito&&motorista){
   const posOk=motorista.lat!=null&&motorista.lng!=null;
-  h+='<div class="live"><span class="dot"></span><span>'+(posOk?'Localização do motorista '+haQuanto(motorista.atualizado_em)+' • atualiza sozinho a cada 5 s':'O motorista ainda não está enviando a localização')+'</span></div>';
+  const velha=posOk&&!(motorista.atualizado_em&&(Date.now()-new Date(motorista.atualizado_em).getTime()<=60000));
+  h+='<div class="live"><span class="dot"></span><span>'+(posOk?'Localização do motorista <b id="liveTempo">'+haQuanto(motorista.atualizado_em)+'</b> • atualiza sozinho a cada 5 s':'O motorista ainda não está enviando a localização')+'</span></div>';
+  if(velha)h+='<div class="live" style="background:#fee2e2;border-color:#dc2626;color:#7f1d1d;font-weight:700">⚠️ Localização desatualizada: enviada '+haQuanto(motorista.atualizado_em)+'. O carro pode não estar mais aí.</div>';
  }else if(!concluida&&!recusada){
   h+='<div class="live"><span class="dot"></span><span>Atualizando sozinho a cada 5 s</span></div>';
  }
@@ -143,13 +145,19 @@ function render(){
    const pos=[Number(motorista.lat),Number(motorista.lng)];
    if(!mkMotorista)mkMotorista=L.marker(pos,{icon:iconeVeiculo(motorista)}).addTo(mapa).bindPopup('<strong>'+esc(motorista.nome)+'</strong><br>'+esc(motorista.veiculo||''));
    else{mkMotorista.setLatLng(pos).setIcon(iconeVeiculo(motorista))}
+   if(enquadrado&&!mapa.getBounds().contains(pos)){mapa.panInside(pos,{padding:[60,60]})}
   }
   desenharPontos();
  }
 }
 
+let carregando=false;
 async function carregar(){
- if(!sb||!PEDIDO_ID)return;
+ if(!sb||!PEDIDO_ID||carregando)return;
+ carregando=true;
+ try{await carregarAgora()}catch(e){}finally{carregando=false}
+}
+async function carregarAgora(){
  const {data,error}=await sb.from('pedidos').select('id,passageiro,origem,destino,tipo_servico,valor,status,motorista_id,plat,plng,criado_em,atualizado_em').eq('id',PEDIDO_ID).maybeSingle();
  if(error||!data){if(!pedido)render();return}
  pedido=data;
@@ -183,9 +191,20 @@ function assinarPedido(){
  }catch(e){}
 }
 
+function tickTempo(){
+ const el=document.getElementById('liveTempo');
+ if(el&&motorista&&motorista.atualizado_em)el.textContent=haQuanto(motorista.atualizado_em);
+}
 initMapa();
 if(!PEDIDO_ID){render()}
-else{carregar();assinarPedido();setInterval(carregar,5000)}
+else{
+ carregar();assinarPedido();
+ setInterval(carregar,5000);
+ setInterval(tickTempo,1000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')carregar()});
+ window.addEventListener('focus',()=>carregar());
+ window.addEventListener('online',()=>carregar());
+}
 </script>
 </body>
 </html>

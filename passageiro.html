@@ -389,7 +389,7 @@ async function checarMotoristaLogado(){
 }
 checarMotoristaLogado();
 setInterval(checarMotoristaLogado,15000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checarMotoristaLogado()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){checarMotoristaLogado();if(meuPedido&&meuPedido.motorista_id)atualizarMapaCorrida()}});
 
 async function loadAlertas(){
  if(!sb)return;
@@ -468,6 +468,7 @@ async function atualizarMapaCorrida(){
  const pos=[Number(data.lat),Number(data.lng)];
  if(!mkCorrida){mkCorrida=L.marker(pos,{icon:iconeVeiculo(data)}).addTo(mapaCorrida).bindPopup('<strong>'+esc(data.nome)+'</strong><br>Seu motorista')}
  else{mkCorrida.setLatLng(pos).setIcon(iconeVeiculo(data))}
+ if(corridaEnquadrada&&!mapaCorrida.getBounds().contains(pos))mapaCorrida.panInside(pos,{padding:[60,60]})
  if(minhaPos){
   if(!mkEuCorrida)mkEuCorrida=L.circleMarker(minhaPos,{radius:7,color:'#123b32',weight:2,fillColor:'#1d6652',fillOpacity:.9}).addTo(mapaCorrida).bindPopup('Você está aqui');
   else mkEuCorrida.setLatLng(minhaPos);
