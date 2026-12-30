@@ -55,6 +55,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <div class="field"><label for="pphone">Seu WhatsApp (opcional)</label><input id="pphone" inputmode="tel" placeholder="Ex.: (84) 99999-0000"></div>
 <div class="field"><label for="pcpf">Seu CPF</label><input id="pcpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14"><small id="cpfMsg" class="muted" style="font-size:12px"></small></div>
 <div class="field"><label for="pfoto">Sua foto (selfie)</label><div id="pfotoInputBox"><input id="pfoto" type="file" accept="image/*" capture="user"></div><button type="button" class="btn secondary hidden" id="btnTrocarFotoPass" style="margin-top:8px">Trocar minha foto</button><small class="muted" style="font-size:12px">Sua foto aparece para o motorista junto com o seu CPF mascarado.</small><div id="pfotoSalva" class="hidden" style="align-items:center;gap:10px;margin-top:8px"><img id="pfotoPreview" alt="Sua foto" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:1px solid var(--line)"><small class="muted" style="font-size:12px">Foto já cadastrada. Escolha outra só se quiser trocar.</small></div></div>
+<div class="field hidden" id="rotaFixaBox"><label for="rotaFixa">Rota fixa (escolha o destino)</label><select id="rotaFixa"><option value="">Outro destino (digitar abaixo)</option></select><small class="muted" style="font-size:12px">Escolha uma rota cadastrada: a saída e o destino são preenchidos com o preço fixo. Para outro lugar, digite abaixo.</small></div>
 <div class="grid">
 <div class="field sug"><label for="origin">Local de saída</label><input id="origin" autocomplete="off" placeholder="Ex.: Manjericão, Centro, São Paulo do Potengi - RN"><div class="sugestoes" id="sug_origin"></div></div>
 <div class="field sug"><label for="destination">Destino</label><input id="destination" autocomplete="off" placeholder="Ex.: Formigueiro, Barcelona - RN"><div class="sugestoes" id="sug_destination"></div></div>
@@ -87,7 +88,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <a id="waBtn" class="btn secondary hidden" style="margin-top:10px;text-align:center;text-decoration:none;display:block" target="_blank" rel="noopener">Abrir WhatsApp do motorista</a>
 <button id="shareBtn" class="btn secondary hidden" style="margin-top:10px">Compartilhar viagem</button>
 </div>
-<div class="card"><h3>Rotas com preço fixo</h3><div id="passengerRoutes"></div></div>
+<div class="card"><h3>Rotas com preço fixo</h3><p class="muted" style="font-size:12px;margin:0 0 8px">Toque em uma rota para preencher a saída e o destino na sua solicitação.</p><div id="passengerRoutes"></div></div>
 <div class="card"><h3>Motoristas online agora</h3>
 <div id="mapaMotoristas" style="height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line)"></div>
 <div id="motoristasLista" class="empty">Nenhum motorista online com localização no momento.</div>
@@ -117,7 +118,7 @@ function rateFor(t){return RATES[t]!==undefined?RATES[t]:RATES['Carro']}
 function fixedFor(t){return FIXED[t]!==undefined?FIXED[t]:null}
 function routeMatch(a,b){return db.routes.find(r=>(r.from.toLowerCase()===a.trim().toLowerCase()&&r.to.toLowerCase()===b.trim().toLowerCase())||(r.from.toLowerCase()===b.trim().toLowerCase()&&r.to.toLowerCase()===a.trim().toLowerCase()))}
 function estimate(){const a=document.getElementById('origin').value,b=document.getElementById('destination').value,km=Number(document.getElementById('distance').value||0),t=document.getElementById('transport').value,r=routeMatch(a,b);if(r)return Number(r.price);const f=fixedFor(t);if(f!==null)return f;return km*rateFor(t)}
-function updateEstimate(){const t=document.getElementById('transport').value,f=fixedFor(t),d=document.getElementById('distance'),btn=document.getElementById('calcDistance');d.disabled=f!==null;btn.disabled=f!==null;if(f!==null)d.value='';document.getElementById('estimate').textContent=money(estimate());document.getElementById('ratePill').textContent=f!==null?money(f)+' fixo':money(rateFor(t))+'/km'}
+function updateEstimate(){const t=document.getElementById('transport').value,f=fixedFor(t),d=document.getElementById('distance'),btn=document.getElementById('calcDistance');d.disabled=f!==null;btn.disabled=f!==null;if(f!==null)d.value='';const r=routeMatch(document.getElementById('origin').value,document.getElementById('destination').value);document.getElementById('estimate').textContent=money(estimate());document.getElementById('ratePill').textContent=r?'Rota fixa':(f!==null?money(f)+' fixo':money(rateFor(t))+'/km');sincronizarRotaSelect()}
 ['origin','destination','distance','transport'].forEach(id=>document.getElementById(id).addEventListener('input',updateEstimate));
 document.getElementById('transport').addEventListener('change',updateEstimate);
 const RURAIS=[["Serra da Tapuia",-6.0943,-35.9426,"v","Sítio Novo"],["Trairi",-6.1514,-35.6902,"v","Serra Caiada"],["Córrego de São Mateus",-6.1035,-35.5483,"v","Boa Saúde"],["Iguatu",-6.0353,-35.8188,"h","Lagoa de Velhos"],["Catolé",-6.1504,-35.7683,"v","Serra Caiada"],["Santo Estevão",-5.98,-35.716,"h","Senador Elói de Souza"],["Sítio Santa Cruz",-6.0563,-35.544,"n","Bom Jesus"],["Quilombo Capoeiras",-5.9964,-35.5292,"v","Bom Jesus"],["São Vicente",-5.8777,-35.6074,"h","São Pedro"],["Traíras",-5.9826,-35.4815,"v","Bom Jesus"],["Ingá",-5.8852,-36.0336,"h","São Tomé"],["Agrovila Furnas",-5.766,-35.7869,"v","Riachuelo"],["Agrovila Arisco",-5.7884,-35.8281,"v","Riachuelo"],["Cajazeiras",-5.9264,-35.5369,"v","Bom Jesus"],["Fazenda Divisão",-5.8158,-35.8349,"f","Riachuelo"],["Vila São Francisco",-5.9781,-36.0282,"h","São Tomé"],["Santa Rosa",-6.0235,-35.9695,"f","Barcelona"],["Formigueiro",-5.9903,-35.9746,"h","Barcelona"],["Malhada Grande",-5.9044,-35.9434,"h","Ruy Barbosa"],["Riacho Fundo",-5.9602,-35.8717,"h","Lagoa de Velhos"],["Umari",-5.9995,-35.4787,"n","Bom Jesus"],["Torrões",-5.9242,-35.5266,"h","Bom Jesus"],["Lagoa de Fora",-5.9361,-35.5607,"h","Bom Jesus"],["Riacho do Feijão",-6,-35.5138,"h","Bom Jesus"],["Mata Verde",-5.947,-35.5184,"h","Bom Jesus"],["Lagoa dos Bezerros",-6.039,-35.5521,"h","Bom Jesus"],["Lagoa do Espinho",-5.9922,-35.496,"h","Bom Jesus"],["Assentamento Zumbi dos Palmares",-5.9908,-35.5045,"h","Bom Jesus"],["Félix Lopes",-6.0468,-35.5524,"h","Bom Jesus"],["As Marias",-5.9335,-35.5465,"n","Bom Jesus"],["Lagoa do Sítio",-6.0003,-35.4971,"v","Bom Jesus"],["Porteiras",-5.992,-35.51,"h","Bom Jesus"],["Assentamento Margarida Alves",-6.0079,-35.4896,"h","Bom Jesus"],["Extrema",-5.9513,-35.9722,"h","Barcelona"],["Pajeú",-5.9494,-35.9533,"h","Barcelona"],["Poço do Serrote",-5.9297,-35.8574,"h","Barcelona"],["Carnaúba",-5.8592,-35.8146,"h","Riachuelo"],["São José",-5.8526,-35.8408,"l","Riachuelo"],["Curimã",-5.868,-35.7781,"h","São Paulo do Potengi"],["Riacho Verde",-5.8645,-35.7536,"h","São Paulo do Potengi"],["Lagoa do Canto",-5.9154,-35.7291,"n","São Paulo do Potengi"],["Pitombeira",-5.9259,-35.6985,"h","São Pedro"],["Curicaça",-5.9089,-35.7918,"n","São Paulo do Potengi"],["Condessa",-5.9049,-35.8077,"h","São Paulo do Potengi"],["Arisco",-5.907,-35.7652,"h","São Paulo do Potengi"],["Santa Rita",-5.9087,-35.7787,"h","São Paulo do Potengi"],["Ubatuba",-5.8728,-35.8591,"h","Riachuelo"],["Várzea Fria",-5.8568,-35.8036,"h","Riachuelo"],["Várzea Fria",-5.8575,-35.7938,"h","São Paulo do Potengi"],["Manjericão",-5.8764,-35.6964,"n","Santa Maria"],["Jurema",-5.8982,-35.8225,"n","São Paulo do Potengi"],["Jandaíra",-5.8841,-35.7259,"h","São Paulo do Potengi"],["Sítio Condessa",-5.8988,-35.818,"h","São Paulo do Potengi"],["Sítio Campo Grande",-5.8809,-35.7805,"h","São Paulo do Potengi"],["Sítio Boa Esperança",-5.8705,-35.7272,"h","São Paulo do Potengi"],["Barra da Condessa",-5.8872,-35.7982,"h","São Paulo do Potengi"],["São Francisco",-5.9127,-35.8139,"h","São Paulo do Potengi"],["Riacho Salgado",-5.969,-35.7217,"h","Senador Elói de Souza"],["Oiteiros",-5.9147,-35.6949,"n","São Pedro"],["Cabaço",-5.9133,-35.7041,"n","São Paulo do Potengi"],["Sítio Potengi",-5.9164,-35.8444,"h","São Paulo do Potengi"],["Oiteiros",-5.9411,-35.6855,"h","São Pedro"],["Mocó",-5.9464,-35.7448,"h","São Paulo do Potengi"],["Meia Légua",-5.9317,-35.7069,"h","São Paulo do Potengi"],["Lagoa da Quixabá",-5.9604,-35.6881,"n","Senador Elói de Souza"],["Cachoeirinha",-5.9445,-35.7471,"n","São Paulo do Potengi"],["Boa Vista",-5.8796,-35.7386,"h","São Paulo do Potengi"],["Assentamento Bela Vista",-5.9052,-35.6883,"h","São Pedro"],["Baixio",-5.9155,-35.7167,"h","São Paulo do Potengi"],["Assentamento Pedra Branca",-5.863,-35.7797,"h","São Paulo do Potengi"],["Arisco de Condessa",-5.9179,-35.766,"n","São Paulo do Potengi"],["Lagoa Comprida",-5.9404,-35.8209,"n","São Paulo do Potengi"],["Pau d’Arco",-5.9534,-35.8084,"h","São Paulo do Potengi"],["Cachoeira",-5.9564,-35.7816,"h","São Paulo do Potengi"],["Coqueiros",-5.9083,-35.6127,"h","São Pedro"],["Umari",-5.9152,-35.6281,"h","São Pedro"],["Serrote",-5.9125,-35.5776,"n","São Pedro"],["Lagoa do Mel",-5.9456,-35.6025,"n","Bom Jesus"],["Lameiro",-5.9382,-35.5814,"h","Bom Jesus"],["Fazenda Furnas",-5.9282,-35.5951,"h","São Pedro"],["Riacho Salgado",-5.8976,-35.6502,"h","São Pedro"],["Riacho do Saco",-5.898,-35.6235,"h","São Pedro"],["Riacho da Cruz",-5.9137,-35.6743,"h","São Pedro"],["Quixabá",-5.9219,-35.6426,"h","São Pedro"],["Telha",-5.8687,-35.5923,"h","São Pedro"],["Muquém",-5.9634,-35.6381,"n","Bom Jesus"],["Lagoa Redonda",-5.9808,-35.6698,"h","Senador Elói de Souza"],["Boa Água",-5.9038,-35.6782,"n","São Pedro"],["Sítio 29",-5.9616,-35.6294,"h","Bom Jesus"],["Lagoa de Fora",-5.917,-35.5863,"n","São Pedro"],["Malhada do Rio",-5.9747,-36.012,"h","São Tomé"],["Tijuaçu",-5.9143,-35.9075,"h","Barcelona"],["Santa Maria II",-5.9512,-35.8949,"h","Barcelona"],["Riacho Fundo II",-5.9372,-35.8707,"n","Barcelona"],["Massapé",-5.9287,-35.9227,"h","Barcelona"],["Caldeirões",-5.9285,-35.9053,"h","Barcelona"],["Caiçara",-5.9135,-35.894,"n","Barcelona"],["Belo Monte",-5.9185,-35.853,"h","Barcelona"],["Barradão",-5.9204,-35.9227,"h","Barcelona"],["Boqueirão",-5.9536,-35.9119,"h","Barcelona"],["Santa Rita",-5.9859,-35.9049,"h","Lagoa de Velhos"],["Santa Maria",-5.968,-35.8934,"h","Barcelona"],["Ramada",-5.9682,-35.9464,"h","Barcelona"],["Cotovelo",-5.966,-35.96,"h","Barcelona"],["Boqueirão",-5.9507,-35.9094,"f","Barcelona"]];
@@ -260,7 +261,54 @@ if(!sb)return;
 const {data,error}=await sb.from('rotas').select('*').order('criado_em',{ascending:true});
 if(!error&&data){db.routes=data.map(r=>({id:r.id,from:r.origem,to:r.destino,price:Number(r.preco)}));localStorage.setItem(KEY,JSON.stringify(db));render()}
 }
-function render(){const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><strong>${money(r.price)}</strong></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';document.getElementById('passengerRoutes').innerHTML=routeHtml;updateEstimate()}
+function render(){
+ const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><strong>${money(r.price)}</strong></div><div class="row" style="margin-top:8px;gap:8px"><button type="button" class="btn secondary" data-rota="${esc(r.id)}" data-dir="0" style="padding:9px 10px;font-size:13px">Sair de ${esc(r.from)}</button><button type="button" class="btn secondary" data-rota="${esc(r.id)}" data-dir="1" style="padding:9px 10px;font-size:13px">Sair de ${esc(r.to)}</button></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';
+ const box=document.getElementById('passengerRoutes');box.innerHTML=routeHtml;
+ box.querySelectorAll('button[data-rota]').forEach(b=>{b.onclick=()=>escolherRota(b.dataset.rota,b.dataset.dir)});
+ opcoesRota();updateEstimate()
+}
+function opcoesRota(){
+ const sel=document.getElementById('rotaFixa'),box=document.getElementById('rotaFixaBox');if(!sel||!box)return;
+ const atual=sel.value;
+ const opts=['<option value="">Outro destino (digitar abaixo)</option>'];
+ db.routes.forEach(r=>{
+  opts.push(`<option value="${esc(r.id)}|0">${esc(r.from)} → ${esc(r.to)} · ${money(r.price)}</option>`);
+  opts.push(`<option value="${esc(r.id)}|1">${esc(r.to)} → ${esc(r.from)} · ${money(r.price)}</option>`);
+ });
+ sel.innerHTML=opts.join('');
+ sel.value=atual;
+ if(sel.value!==atual)sel.value='';
+ box.classList.toggle('hidden',!db.routes.length)
+}
+function rotaDoSelect(){
+ const sel=document.getElementById('rotaFixa');if(!sel||!sel.value)return null;
+ const partes=String(sel.value).split('|'),id=partes[0],dir=partes[1];
+ const r=db.routes.find(x=>String(x.id)===String(id));if(!r)return null;
+ return dir==='1'?{from:r.to,to:r.from,price:r.price}:{from:r.from,to:r.to,price:r.price}
+}
+function aplicarRotaSelecionada(){
+ const r=rotaDoSelect();if(!r)return;
+ document.getElementById('origin').value=r.from;
+ document.getElementById('destination').value=r.to;
+ delete pontos.origin;delete pontos.destination;
+ fecharSug('origin');fecharSug('destination');
+ updateEstimate()
+}
+function escolherRota(id,dir){
+ const sel=document.getElementById('rotaFixa');if(!sel)return;
+ const v=String(id)+'|'+String(dir);
+ sel.value=v;if(sel.value!==v)return;
+ aplicarRotaSelecionada();
+ const alvo=document.getElementById('rotaFixaBox')||document.getElementById('passageiro');
+ if(alvo&&alvo.scrollIntoView)alvo.scrollIntoView({behavior:'smooth',block:'center'})
+}
+function sincronizarRotaSelect(){
+ const sel=document.getElementById('rotaFixa');if(!sel||!sel.value)return;
+ const r=rotaDoSelect();if(!r)return;
+ const a=document.getElementById('origin').value.trim().toLowerCase(),b=document.getElementById('destination').value.trim().toLowerCase();
+ if(a!==r.from.trim().toLowerCase()||b!==r.to.trim().toLowerCase())sel.value=''
+}
+document.getElementById('rotaFixa').addEventListener('change',aplicarRotaSelecionada);
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 render();
 loadRoutes();
