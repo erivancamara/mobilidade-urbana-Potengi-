@@ -87,6 +87,14 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 </div>
 <a id="waBtn" class="btn secondary hidden" style="margin-top:10px;text-align:center;text-decoration:none;display:block" target="_blank" rel="noopener">Abrir WhatsApp do motorista</a>
 <button id="shareBtn" class="btn secondary hidden" style="margin-top:10px">Compartilhar viagem</button>
+<div id="avaliacaoBox" class="hidden" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
+<strong style="font-size:17px">Avalie sua viagem</strong>
+<p class="muted" style="font-size:13px;margin:4px 0 8px">Toque nas estrelas para dar sua nota ao motorista.</p>
+<div id="estrelas" style="display:flex;gap:6px;line-height:1"><button type="button" class="estrela" data-nota="1" aria-label="1 estrela" style="background:none;border:0;padding:0;font-size:38px;line-height:1;cursor:pointer;color:#b9b9b9">☆</button><button type="button" class="estrela" data-nota="2" aria-label="2 estrelas" style="background:none;border:0;padding:0;font-size:38px;line-height:1;cursor:pointer;color:#b9b9b9">☆</button><button type="button" class="estrela" data-nota="3" aria-label="3 estrelas" style="background:none;border:0;padding:0;font-size:38px;line-height:1;cursor:pointer;color:#b9b9b9">☆</button><button type="button" class="estrela" data-nota="4" aria-label="4 estrelas" style="background:none;border:0;padding:0;font-size:38px;line-height:1;cursor:pointer;color:#b9b9b9">☆</button><button type="button" class="estrela" data-nota="5" aria-label="5 estrelas" style="background:none;border:0;padding:0;font-size:38px;line-height:1;cursor:pointer;color:#b9b9b9">☆</button></div>
+<div class="field" style="margin:10px 0 0"><input id="avaliacaoComentario" maxlength="200" placeholder="Comentário (opcional)"></div>
+<button class="btn" id="enviarAvaliacao" style="margin-top:10px">Enviar avaliação</button>
+<p id="avaliacaoMsg" class="notice hidden" style="margin-bottom:0"></p>
+</div>
 </div>
 <div class="card"><h3>Rotas com preço fixo</h3><p class="muted" style="font-size:12px;margin:0 0 8px">Toque em uma rota para preencher a saída e o destino na sua solicitação.</p><div id="passengerRoutes"></div></div>
 <div class="card"><h3>Motoristas online agora</h3>
@@ -484,7 +492,11 @@ async function carregarMeuPedido(){
 async function carregarMotorista(id){
  if(!sb||!id)return;
  const {data,error}=await sb.from('motoristas').select('id,nome,telefone,veiculo,placa,tipo_servico,foto_url').eq('id',id).single();
- if(!error&&data){motoristaDaCorrida=data;mostrarCorrida()}
+ if(!error&&data){motoristaDaCorrida=data;mostrarCorrida();carregarNotaMotorista(id)}
+}
+async function carregarNotaMotorista(id){
+ if(!sb||!id)return;
+ try{const {data,error}=await sb.from('avaliacoes').select('nota').eq('motorista_id',id);if(!error&&data&&data.length&&motoristaDaCorrida){const soma=data.reduce((s,a)=>s+Number(a.nota||0),0);motoristaDaCorrida.notaMedia=soma/data.length;motoristaDaCorrida.notaQtd=data.length;mostrarCorrida()}}catch(e){}
 }
 let mapaCorrida=null,mkCorrida=null,mkEuCorrida=null,corridaTimer=null,corridaEnquadrada=false,corridaDriverId=null;
 function initMapaCorrida(){
@@ -544,7 +556,7 @@ function mostrarCorrida(){
  let html=`<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${concluida?'Corrida concluída':aceito?'Motorista aceitou':recusada?'Motorista recusou':'Aguardando motorista'}</span></div><small>${esc(p.tipo_servico||'')} • ${money(p.valor)}</small>`;
  if(recusada){html+='<small style="color:#b3261e;font-weight:700">O motorista não aceitou esta corrida. Faça um novo pedido de viagem.</small>'}
  if(concluida){html+='<small style="color:#1c654e;font-weight:700">Viagem concluída. Obrigado por viajar com a Mobilidade Urbana!</small>'}
- if((aceito||concluida)&&motoristaDaCorrida){html+=`${motoristaDaCorrida.foto_url?`<img src="${esc(motoristaDaCorrida.foto_url)}" alt="Foto do motorista" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:1px solid var(--line);margin:6px 0">`:""}<small>Motorista: <strong>${esc(motoristaDaCorrida.nome)}</strong>${motoristaDaCorrida.veiculo?' • '+esc(motoristaDaCorrida.veiculo):''}${motoristaDaCorrida.placa?' • '+esc(motoristaDaCorrida.placa):''}</small>`}
+ if((aceito||concluida)&&motoristaDaCorrida){html+=`${motoristaDaCorrida.foto_url?`<img src="${esc(motoristaDaCorrida.foto_url)}" alt="Foto do motorista" style="width:56px;height:56px;border-radius:50%;object-fit:cover;border:1px solid var(--line);margin:6px 0">`:""}<small>Motorista: <strong>${esc(motoristaDaCorrida.nome)}</strong>${motoristaDaCorrida.veiculo?' • '+esc(motoristaDaCorrida.veiculo):''}${motoristaDaCorrida.placa?' • '+esc(motoristaDaCorrida.placa):''}${motoristaDaCorrida.notaMedia?' • ⭐ '+motoristaDaCorrida.notaMedia.toFixed(1).replace('.',',')+' ('+motoristaDaCorrida.notaQtd+(motoristaDaCorrida.notaQtd===1?' avaliação':' avaliações')+')':''}</small>`}
  html+='</div>';
  document.getElementById('corridaInfo').innerHTML=html;
  const chat=document.getElementById('chatBox');
@@ -554,8 +566,43 @@ function mostrarCorrida(){
  if(link){wa.href=link;wa.classList.remove('hidden')}else{wa.classList.add('hidden')}
  const sh=document.getElementById('shareBtn');
  if(sh){if(p.id&&!recusada){sh.classList.remove('hidden');sh.onclick=()=>compartilharViagem(p)}else{sh.classList.add('hidden')}}
+ atualizarAvaliacao(p,concluida);
  if(aceito&&p.motorista_id){iniciarMapaCorrida()}else{pararMapaCorrida();const mb=document.getElementById('mapaCorridaBox');if(mb)mb.classList.add('hidden')}
 }
+const AVAL_KEY='mu_avaliacoes';
+let avaliacaoNota=0,avaliacaoPedidoId=null,avaliacaoChecada={};
+function avaliacoesLocais(){try{return JSON.parse(localStorage.getItem(AVAL_KEY)||'{}')}catch(e){return {}}}
+function salvarAvaliacaoLocal(pedidoId,nota){try{const a=avaliacoesLocais();a[pedidoId]=nota;localStorage.setItem(AVAL_KEY,JSON.stringify(a))}catch(e){}}
+function estrelasTexto(nota){let s='';for(let i=1;i<=5;i++)s+=i<=nota?'★':'☆';return s}
+function pintarEstrelas(n){document.querySelectorAll('#estrelas .estrela').forEach(b=>{const v=Number(b.dataset.nota);b.textContent=v<=n?'★':'☆';b.style.color=v<=n?'#e0a800':'#b9b9b9'})}
+function mostrarAvaliacaoFeita(nota){
+ const est=document.getElementById('estrelas'),com=document.getElementById('avaliacaoComentario'),btn=document.getElementById('enviarAvaliacao'),msg=document.getElementById('avaliacaoMsg');
+ if(est)est.classList.add('hidden');if(com)com.classList.add('hidden');if(btn)btn.classList.add('hidden');
+ if(msg){msg.classList.remove('hidden');msg.classList.add('success');msg.textContent='Você avaliou esta viagem: '+estrelasTexto(nota)+' Obrigado!';}
+}
+async function atualizarAvaliacao(p,concluida){
+ const box=document.getElementById('avaliacaoBox');if(!box)return;
+ if(!concluida){box.classList.add('hidden');return}
+ box.classList.remove('hidden');
+ const local=avaliacoesLocais()[p.id];
+ if(local){mostrarAvaliacaoFeita(local);return}
+ if(avaliacaoPedidoId!==p.id){avaliacaoPedidoId=p.id;avaliacaoNota=0;pintarEstrelas(0);const c=document.getElementById('avaliacaoComentario');if(c){c.value='';c.classList.remove('hidden')}const e=document.getElementById('estrelas');if(e)e.classList.remove('hidden');const b=document.getElementById('enviarAvaliacao');if(b){b.classList.remove('hidden');b.disabled=false}const m=document.getElementById('avaliacaoMsg');if(m){m.classList.add('hidden');m.classList.remove('success')}}
+ if(sb&&!avaliacaoChecada[p.id]){avaliacaoChecada[p.id]=true;try{const {data}=await sb.from('avaliacoes').select('nota').eq('pedido_id',p.id).maybeSingle();if(data&&data.nota){salvarAvaliacaoLocal(p.id,data.nota);mostrarAvaliacaoFeita(data.nota)}}catch(e){avaliacaoChecada[p.id]=false}}
+}
+document.querySelectorAll('#estrelas .estrela').forEach(b=>{b.onclick=()=>{avaliacaoNota=Number(b.dataset.nota);pintarEstrelas(avaliacaoNota);const m=document.getElementById('avaliacaoMsg');if(m)m.classList.add('hidden')}});
+document.getElementById('enviarAvaliacao').onclick=async()=>{
+ const p=meuPedido;if(!p||!p.id)return;
+ const msg=document.getElementById('avaliacaoMsg'),btn=document.getElementById('enviarAvaliacao');
+ if(!avaliacaoNota){msg.classList.remove('hidden');msg.classList.remove('success');msg.textContent='Toque nas estrelas para escolher a nota.';return}
+ btn.disabled=true;
+ const comentario=(document.getElementById('avaliacaoComentario').value||'').trim();
+ if(sb){
+  const {error}=await sb.from('avaliacoes').insert({pedido_id:p.id,motorista_id:p.motorista_id||null,motorista_nome:motoristaDaCorrida?motoristaDaCorrida.nome:null,passageiro:p.passageiro||null,nota:avaliacaoNota,comentario:comentario||null});
+  if(error&&error.code!=='23505'){btn.disabled=false;msg.classList.remove('hidden');msg.classList.remove('success');msg.textContent='Não consegui enviar sua avaliação agora. Confira a internet e tente de novo.';return}
+ }
+ salvarAvaliacaoLocal(p.id,avaliacaoNota);
+ mostrarAvaliacaoFeita(avaliacaoNota);
+};
 function iniciarChat(pedidoId){
  if(chatPedidoId===pedidoId)return;
  chatPedidoId=pedidoId;chatMsgs=[];

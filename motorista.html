@@ -75,6 +75,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <div class="card hidden" id="cardHoje">
 <h3>Viagens de hoje</h3>
 <div class="row"><div><div class="price" id="hojeTotal">R$ 0,00</div><small class="muted" id="hojeQtd">0 corridas</small></div><span class="pill">Hoje</span></div>
+<small class="muted" id="minhaNota" style="display:block;margin-top:6px"></small>
 </div>
 <div id="alertaBairro" class="alerta hidden"></div>
 <section id="motorista" class="hidden">
@@ -652,8 +653,16 @@ const {data,error}=await sb.from('pedidos').select('*').in('status',['pendente',
 if(!error&&data){
 if(pedidosVistos){data.forEach(p=>{if(p.status==='pendente'&&!pedidosVistos[p.id])alertarPedido(p)})}
 pedidosVistos={};data.forEach(p=>{pedidosVistos[p.id]=true});
-pedidos=data;renderPedidos();loadHoje()}
+pedidos=data;renderPedidos();loadHoje();loadAvaliacoes()}
 }
+let avaliacoesPorPedido={},minhaNotaMedia=null,minhaNotaQtd=0;
+async function loadAvaliacoes(){
+if(!sb||!myDriver)return;
+try{const {data,error}=await sb.from('avaliacoes').select('pedido_id,nota,comentario').eq('motorista_id',myDriver.id).order('criado_em',{ascending:false}).limit(200);
+if(!error&&data){avaliacoesPorPedido={};data.forEach(a=>{avaliacoesPorPedido[a.pedido_id]=a});minhaNotaQtd=data.length;minhaNotaMedia=data.length?data.reduce((s,a)=>s+Number(a.nota||0),0)/data.length:null;renderPedidos();mostrarMinhaNota()}
+}catch(e){}
+}
+function mostrarMinhaNota(){const el=document.getElementById('minhaNota');if(!el)return;if(minhaNotaMedia==null){el.textContent='Sem avaliações ainda';return}el.textContent='⭐ '+minhaNotaMedia.toFixed(1).replace('.',',')+' • '+minhaNotaQtd+(minhaNotaQtd===1?' avaliação':' avaliações')}
 async function loadHoje(){
 const el=document.getElementById('hojeTotal'),q=document.getElementById('hojeQtd');
 if(!el)return;
@@ -730,7 +739,7 @@ atualizarChat(visiveis.filter(p=>p.status==='aceito'&&meu&&p.motorista_id===meu)
 if(!visiveis.length){el.innerHTML=myDriver&&!myDriver.online?'Você está offline. Fique online para ver os pedidos.':'Nenhum pedido no momento.';atualizarMapaCorrida();return}
 el.innerHTML=visiveis.map(p=>{
 const concluida=p.status==='concluido',aceito=p.status==='aceito',minha=aceito&&meu&&p.motorista_id===meu,bloqueado=myDriver&&myDriver.ativo&&!emDia(myDriver);
-return `<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${concluida?'Concluída':aceito?(minha?'Sua corrida':'Aceita'):'Disponível'}</span></div><small>${esc(p.passageiro)} • ${esc(p.tipo_servico)} • ${money(p.valor)}${p.km?' • '+String(p.km).replace('.',',')+' km':''}</small>${idPassageiro(p)}${concluida?'<small>Corrida concluída. O passageiro já foi avisado.</small>':aceito?(minha?'<small>Você aceitou este pedido. Combine o pagamento pela sua chave Pix.</small><div style="margin-top:9px"><button class="btn" onclick="concluir(\'${p.id}\')">Concluir corrida</button></div>':''):(bloqueado?'<small style="color:#b3261e;font-weight:700">Bloqueado: regularize a mensalidade para aceitar corridas.</small>':`<div style="display:flex;gap:8px;margin-top:9px"><button class="btn" style="flex:1" onclick="aceitar('${p.id}')">Aceitar corrida</button><button class="btn secondary" style="flex:1" onclick="recusar('${p.id}')">Não aceitar</button></div>`)}</div>`;
+return `<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${concluida?'Concluída':aceito?(minha?'Sua corrida':'Aceita'):'Disponível'}</span></div><small>${esc(p.passageiro)} • ${esc(p.tipo_servico)} • ${money(p.valor)}${p.km?' • '+String(p.km).replace('.',',')+' km':''}</small>${idPassageiro(p)}${concluida?('<small>Corrida concluída. O passageiro já foi avisado.</small>'+(avaliacoesPorPedido[p.id]?`<small style="color:#1c654e;font-weight:700">⭐ ${avaliacoesPorPedido[p.id].nota} de 5 — avaliação do passageiro${avaliacoesPorPedido[p.id].comentario?': '+esc(avaliacoesPorPedido[p.id].comentario):''}</small>`:'<small>Aguardando avaliação do passageiro.</small>')):aceito?(minha?'<small>Você aceitou este pedido. Combine o pagamento pela sua chave Pix.</small><div style="margin-top:9px"><button class="btn" onclick="concluir(\'${p.id}\')">Concluir corrida</button></div>':''):(bloqueado?'<small style="color:#b3261e;font-weight:700">Bloqueado: regularize a mensalidade para aceitar corridas.</small>':`<div style="display:flex;gap:8px;margin-top:9px"><button class="btn" style="flex:1" onclick="aceitar('${p.id}')">Aceitar corrida</button><button class="btn secondary" style="flex:1" onclick="recusar('${p.id}')">Não aceitar</button></div>`)}</div>`;
 }).join('');
 atualizarMapaCorrida();
 }

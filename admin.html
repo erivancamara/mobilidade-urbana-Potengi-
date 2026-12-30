@@ -107,6 +107,11 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 <div id="passageirosLista" class="empty">Carregando...</div>
 </div>
 <div class="card">
+<h3 id="avaliacoesTitle">Avaliações dos passageiros</h3>
+<p class="muted" style="font-size:12px;margin:0 0 8px">Notas que os passageiros deram aos motoristas depois da viagem.</p>
+<div id="avaliacoesLista" class="empty">Carregando...</div>
+</div>
+<div class="card">
 <h3>Solicitações de corrida</h3>
 <div id="rides" class="empty">Nenhuma solicitação registrada.</div>
 </div>
@@ -125,7 +130,7 @@ initSb();
 const KEY='mu_potengi_v1';
 const initial={routes:[],drivers:[],rides:[]};
 let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
-let motoristas=[],pedidos=[],passageiros=[];
+let motoristas=[],pedidos=[],passageiros=[],avaliacoes=[];
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const MENSALIDADE={Carro:50,'Mototáxi':30};
 const mensalidadeDe=t=>MENSALIDADE[t]||null;
@@ -149,15 +154,17 @@ loadAll();
 };
 async function loadAll(){
 if(!sb){render();return}
-const [m,p,r,ps]=await Promise.all([
+const [m,p,r,ps,av]=await Promise.all([
 sb.from('motoristas').select('*').order('criado_em',{ascending:false}),
 sb.from('pedidos').select('*').order('criado_em',{ascending:false}).limit(50),
 sb.from('rotas').select('*').order('criado_em',{ascending:true}),
-sb.from('passageiros').select('*').order('atualizado_em',{ascending:false})
+sb.from('passageiros').select('*').order('atualizado_em',{ascending:false}),
+sb.from('avaliacoes').select('*').order('criado_em',{ascending:false}).limit(100)
 ]);
 if(!m.error&&m.data)motoristas=m.data;
 if(!p.error&&p.data)pedidos=p.data;
 if(!ps.error&&ps.data)passageiros=ps.data;
+if(!av.error&&av.data)avaliacoes=av.data;
 if(!r.error&&r.data){db.routes=r.data.map(x=>({id:x.id,from:x.origem,to:x.destino,price:Number(x.preco)}));localStorage.setItem(KEY,JSON.stringify(db))}
 render();
 }
@@ -173,6 +180,12 @@ document.getElementById('mensalidadeResumo').textContent=aprov.length?`Mensalida
 renderMapaMotoristas();
 document.getElementById('passageirosTitle').textContent='Passageiros cadastrados'+(passageiros.length?' ('+passageiros.length+')':'');
 document.getElementById('passageirosLista').innerHTML=passageiros.map(p=>{const viagens=pedidos.filter(r=>String(r.cpf||'')===String(p.cpf||'')).length;return `<div class="item"><div class="row"><div style="display:flex;align-items:center;gap:8px">${p.foto_url?`<img src="${esc(p.foto_url)}" alt="Foto do passageiro" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:1px solid var(--line)">`:''}<strong>${esc(p.nome)}</strong></div><span class="status">${viagens?viagens+' viagem(ns)':'Sem viagens'}</span></div><div class="drv"><div><span>CPF</span><b>${cpfFmt(p.cpf)}</b></div><div><span>Telefone</span><b>${p.telefone?`<a href="https://wa.me/55${String(p.telefone).replace(/\D/g,'')}" target="_blank" rel="noopener">${telFmt(p.telefone)}</a>`:'não informado'}</b></div></div></div>`}).join('')||'<div class="empty">Nenhum passageiro cadastrado ainda.</div>';
+const porMotorista={};avaliacoes.forEach(a=>{const k=a.motorista_id||a.motorista_nome||'?';if(!porMotorista[k])porMotorista[k]={nome:a.motorista_nome||'Motorista',soma:0,qtd:0};porMotorista[k].soma+=Number(a.nota||0);porMotorista[k].qtd++});
+const resumo=Object.values(porMotorista).sort((a,b)=>b.qtd-a.qtd).map(x=>`<div class="item"><div class="row"><strong>${esc(x.nome)}</strong><span class="status">⭐ ${(x.soma/x.qtd).toFixed(1).replace('.',',')} • ${x.qtd} avaliação(ões)</span></div></div>`).join('');
+const estrelas=n=>'★'.repeat(Number(n)||0)+'☆'.repeat(5-(Number(n)||0));
+const lista=avaliacoes.map(a=>`<div class="item"><div class="row"><strong>${esc(a.motorista_nome||'Motorista')}</strong><span class="status" style="color:#e0a800">${estrelas(a.nota)}</span></div><small class="muted">${esc(a.passageiro||'Passageiro')} • ${a.criado_em?new Date(a.criado_em).toLocaleString('pt-BR'):''}</small>${a.comentario?`<div style="margin-top:4px">"${esc(a.comentario)}"</div>`:''}</div>`).join('');
+document.getElementById('avaliacoesTitle').textContent='Avaliações dos passageiros'+(avaliacoes.length?' ('+avaliacoes.length+')':'');
+document.getElementById('avaliacoesLista').innerHTML=(resumo?'<div style="margin-bottom:8px">'+resumo+'</div>':'')+(lista||'<div class="empty">Nenhuma avaliação recebida ainda.</div>');
 document.getElementById('rides').innerHTML=pedidos.map(r=>`<div class="item"><div class="row"><div style="display:flex;align-items:center;gap:8px">${r.foto_url?`<img src="${esc(r.foto_url)}" alt="Foto do passageiro" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:1px solid var(--line)">`:''}<strong>${esc(r.origem)} → ${esc(r.destino)}</strong></div><span class="status">${esc(r.status)}</span></div><small>${esc(r.passageiro)}${r.cpf?' • CPF '+cpfFmt(r.cpf):''}${r.telefone?' • '+telFmt(r.telefone):''} • ${esc(r.tipo_servico)} • ${money(r.valor)}${r.km?' • '+String(r.km).replace('.',',')+' km':''} • ${esc((r.criado_em||'').slice(0,16).replace('T',' '))}</small></div>`).join('')||'<div class="empty">Nenhuma solicitação registrada.</div>';
 }
 async function deleteRoute(id){
