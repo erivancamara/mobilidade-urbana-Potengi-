@@ -801,12 +801,12 @@ function renderPedidos(){
 const el=document.getElementById('rideRequests');
 if(!pedidos.length){el.innerHTML='Nenhum pedido no momento.';atualizarChat([]);atualizarMapaCorrida();return}
 const meu=myDriver?myDriver.id:null;
-const online=myDriver&&myDriver.online;const visiveis=pedidos.filter(p=>(p.status==='pendente'&&online&&!minhasRecusas[p.id])||((p.status==='aceito'||p.status==='concluido')&&meu&&p.motorista_id===meu));
+const online=myDriver&&myDriver.online;const visiveis=pedidos.filter(p=>(p.status==='pendente'&&online&&!minhasRecusas[p.id]&&(!p.motorista_id||p.motorista_id===meu))||((p.status==='aceito'||p.status==='concluido')&&meu&&p.motorista_id===meu));
 atualizarChat(visiveis.filter(p=>p.status==='aceito'&&meu&&p.motorista_id===meu));
 if(!visiveis.length){el.innerHTML=myDriver&&!myDriver.online?'Você está offline. Fique online para ver os pedidos.':'Nenhum pedido no momento.';atualizarMapaCorrida();return}
 el.innerHTML=visiveis.map(p=>{
 const concluida=p.status==='concluido',aceito=p.status==='aceito',minha=aceito&&meu&&p.motorista_id===meu,bloqueado=myDriver&&myDriver.ativo&&!emDia(myDriver);
-return `<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${concluida?'Concluída':aceito?(minha?'Sua corrida':'Aceita'):'Disponível'}</span></div><small>${esc(p.passageiro)} • ${esc(p.tipo_servico)} • ${money(p.valor)}${p.km?' • '+String(p.km).replace('.',',')+' km':''}</small>${idPassageiro(p)}${concluida?('<small>Corrida concluída. O passageiro já foi avisado.</small>'+(avaliacoesPorPedido[p.id]?`<small style="color:#1c654e;font-weight:700">⭐ ${avaliacoesPorPedido[p.id].nota} de 5 — avaliação do passageiro${avaliacoesPorPedido[p.id].comentario?': '+esc(avaliacoesPorPedido[p.id].comentario):''}</small>`:'<small>Aguardando avaliação do passageiro.</small>')):aceito?(minha?'<small>Você aceitou este pedido. Combine o pagamento pela sua chave Pix.</small><div style="margin-top:9px"><button class="btn" onclick="concluir(\'${p.id}\')">Concluir corrida</button></div>':''):(bloqueado?'<small style="color:#b3261e;font-weight:700">Bloqueado: regularize a mensalidade para aceitar corridas.</small>':`<div style="display:flex;gap:8px;margin-top:9px"><button class="btn" style="flex:1" onclick="aceitar('${p.id}')">Aceitar corrida</button><button class="btn secondary" style="flex:1" onclick="recusar('${p.id}')">Não aceitar</button></div>`)}</div>`;
+return `<div class="item"><div class="row"><strong>${esc(p.origem)} → ${esc(p.destino)}</strong><span class="status">${concluida?'Concluída':aceito?(minha?'Sua corrida':'Aceita'):'Disponível'}</span></div><small>${esc(p.passageiro)} • ${esc(p.tipo_servico)} • ${money(p.valor)}${p.km?' • '+String(p.km).replace('.',',')+' km':''}</small>${idPassageiro(p)}${concluida?('<small>Corrida concluída. O passageiro já foi avisado.</small>'+(avaliacoesPorPedido[p.id]?`<small style="color:#1c654e;font-weight:700">⭐ ${avaliacoesPorPedido[p.id].nota} de 5 — avaliação do passageiro${avaliacoesPorPedido[p.id].comentario?': '+esc(avaliacoesPorPedido[p.id].comentario):''}</small>`:'<small>Aguardando avaliação do passageiro.</small>')):aceito?(minha?'<small>Você aceitou este pedido. Combine o pagamento pela sua chave Pix.</small><div style="margin-top:9px"><button class="btn" onclick="concluir(\'${p.id}\')">Concluir corrida</button></div>':''):(bloqueado?'<small style="color:#b3261e;font-weight:700">Bloqueado: regularize a mensalidade para aceitar corridas.</small>':(p.negociacao&&p.proposta_por==='motorista'&&p.motorista_id===meu?`<small style="color:#1c654e;font-weight:700">Você propôs ${money(p.valor)}. Aguardando o passageiro responder.</small>`:`<div style="margin-top:9px">${p.negociacao?`<small style="color:#8a5a00;font-weight:700">Passageiro propôs ${money(p.valor)}${p.valor_tabela?' (tabela '+money(p.valor_tabela)+')':''}</small>`:''}<div style="display:flex;gap:8px;margin-top:9px"><button class="btn" style="flex:1" onclick="aceitar('${p.id}')">${p.negociacao?'Aceitar '+money(p.valor):'Aceitar corrida'}</button><button class="btn secondary" style="flex:1" onclick="recusar('${p.id}')">Não aceitar</button></div>${p.negociacao?`<div style="display:flex;gap:8px;margin-top:8px"><input id="cp_${p.id}" type="number" min="1" step="0.5" inputmode="decimal" placeholder="Propor outro valor" style="flex:1"><button class="btn secondary" style="width:auto;padding:10px 14px" onclick="contrapropor('${p.id}')">Propor</button></div>`:''}</div>`))}</div>`;
 }).join('');
 atualizarMapaCorrida();
 }
@@ -814,7 +814,7 @@ async function aceitar(id){
 if(!myDriver){alert('Envie seu cadastro de motorista primeiro.');return}
 if(myDriver.ativo&&!emDia(myDriver)){alert('Sua mensalidade está em atraso. Regularize com o administrador para aceitar corridas.');return}
 if(!sb)return;
-const {data,error}=await sb.from('pedidos').update({status:'aceito',motorista_id:myDriver.id}).eq('id',id).eq('status','pendente').select();
+const {data,error}=await sb.from('pedidos').update({status:'aceito',motorista_id:myDriver.id}).eq('id',id).eq('status','pendente').or('motorista_id.is.null,motorista_id.eq.'+myDriver.id).select();
 if(error){alert('Não consegui aceitar agora. Tente de novo.');return}
 if(!data||!data.length){alert('Outro motorista já aceitou esta corrida.');loadPedidos();return}
 loadPedidos();
@@ -840,6 +840,17 @@ if(!data||!data.length){
  alert('Esta corrida não está mais como aceita.'+(atual&&atual.status?' (status atual: '+atual.status+')':''));
  loadPedidos();return;
 }
+loadPedidos();
+}
+async function contrapropor(id){
+if(!myDriver){alert('Envie seu cadastro de motorista primeiro.');return}
+if(myDriver.ativo&&!emDia(myDriver)){alert('Sua mensalidade está em atraso. Regularize com o administrador para aceitar corridas.');return}
+if(!sb)return;
+const el=document.getElementById('cp_'+id),v=Number(el&&el.value);
+if(!(v>0)){alert('Digite o valor que você quer receber por esta corrida.');return}
+const {data,error}=await sb.from('pedidos').update({valor:v,proposta_por:'motorista',motorista_id:myDriver.id}).eq('id',id).eq('status','pendente').select();
+if(error){alert('Não consegui enviar a proposta agora. Tente de novo.');return}
+if(!data||!data.length){alert('Este pedido não está mais disponível.');loadPedidos();return}
 loadPedidos();
 }
 async function recusar(id){
