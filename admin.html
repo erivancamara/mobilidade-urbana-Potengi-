@@ -98,7 +98,7 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 <p class="muted" style="font-size:12px">Carro e mototáxi: distância × valor por km. Lotação: R$ 10,00 por viagem, independente da distância. Rotas com preço fixo cadastrado usam o valor da rota.</p>
 </div>
 <div class="card">
-<h3>Cadastrar preço fixo por rota</h3>
+<h3 id="routeFormTitle">Cadastrar preço fixo por rota</h3>
 <p class="muted" style="font-size:12px;margin:0 0 8px">As rotas cadastradas aqui aparecem para o passageiro escolher o destino na hora de solicitar a viagem, com o preço fixo.</p>
 <div class="grid">
 <div class="field"><label for="rfrom">Origem</label><input id="rfrom" placeholder="Ex.: São Paulo do Potengi"></div>
@@ -106,6 +106,7 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 </div>
 <div class="field"><label for="rprice">Preço fixo (R$)</label><input id="rprice" type="number" min="0" step="0.50" placeholder="Ex.: 15,00"></div>
 <button class="btn" id="addRoute">Adicionar rota</button>
+<button class="btn secondary hidden" id="cancelEdit" style="margin-top:8px" onclick="cancelEditRoute()">Cancelar edição</button>
 <div id="adminRoutes" style="margin-top:12px"></div>
 </div>
 <div class="card">
@@ -167,9 +168,33 @@ function openAdmin(){gate.classList.add('hidden');admin.classList.remove('hidden
 if(sessionStorage.getItem('mu_admin_ok')==='1'){openAdmin()}
 document.getElementById('enterAdmin').onclick=()=>{const v=document.getElementById('adminPass').value;if(v===ADMIN_PASS){sessionStorage.setItem('mu_admin_ok','1');document.getElementById('gateMsg').classList.add('hidden');openAdmin()}else{const m=document.getElementById('gateMsg');m.textContent='Senha incorreta. Tente novamente.';m.classList.remove('hidden')}};
 document.getElementById('adminPass').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('enterAdmin').click()});
+let editRouteId=null;
+function editRoute(id){
+const r=db.routes.find(x=>String(x.id)===String(id));if(!r)return;
+editRouteId=r.id;
+document.getElementById('rfrom').value=r.from;document.getElementById('rto').value=r.to;document.getElementById('rprice').value=r.price;
+document.getElementById('routeFormTitle').textContent='Editar rota';
+document.getElementById('addRoute').textContent='Salvar alterações';
+document.getElementById('cancelEdit').classList.remove('hidden');
+document.getElementById('routeFormTitle').scrollIntoView({behavior:'smooth',block:'center'});
+}
+function cancelEditRoute(){
+editRouteId=null;
+document.getElementById('rfrom').value='';document.getElementById('rto').value='';document.getElementById('rprice').value='';
+document.getElementById('routeFormTitle').textContent='Cadastrar preço fixo por rota';
+document.getElementById('addRoute').textContent='Adicionar rota';
+document.getElementById('cancelEdit').classList.add('hidden');
+}
 document.getElementById('addRoute').onclick=async()=>{
 const from=document.getElementById('rfrom').value.trim(),to=document.getElementById('rto').value.trim(),price=Number(document.getElementById('rprice').value);
 if(!from||!to||price<=0){alert('Preencha origem, destino e preço válido.');return}
+if(editRouteId!=null){
+ if(sb){const {error}=await sb.from('rotas').update({origem:from,destino:to,preco:price}).eq('id',editRouteId);if(error){alert('Não consegui salvar a rota agora. Tente de novo.');return}}
+ else{const r=db.routes.find(x=>String(x.id)===String(editRouteId));if(r){r.from=from;r.to=to;r.price=price}localStorage.setItem(KEY,JSON.stringify(db))}
+ cancelEditRoute();
+ loadAll();
+ return;
+}
 if(sb){const {error}=await sb.from('rotas').insert({origem:from,destino:to,preco:price});if(error){alert('Não consegui salvar a rota agora. Tente de novo.');return}}
 else{db.routes.push({id:Date.now(),from,to,price});localStorage.setItem(KEY,JSON.stringify(db))}
 document.getElementById('rfrom').value='';document.getElementById('rto').value='';document.getElementById('rprice').value='';
@@ -192,7 +217,7 @@ if(!r.error&&r.data){db.routes=r.data.map(x=>({id:x.id,from:x.origem,to:x.destin
 render();loadFinanceiro();
 }
 function render(){
-const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><div style="display:flex;align-items:center;gap:10px"><strong>${money(r.price)}</strong><button class="btn warn" style="width:auto;padding:8px 12px" onclick="deleteRoute('${r.id}')">Apagar</button></div></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';
+const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end"><strong>${money(r.price)}</strong><button class="btn secondary" style="width:auto;padding:8px 12px" onclick="editRoute('${r.id}')">Editar</button><button class="btn warn" style="width:auto;padding:8px 12px" onclick="deleteRoute('${r.id}')">Apagar</button></div></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';
 document.getElementById('adminRoutes').innerHTML=routeHtml;
 const pend=motoristas.filter(d=>!d.ativo),aprov=motoristas.filter(d=>d.ativo);
 document.getElementById('pendingDrivers').innerHTML=pend.map(d=>`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">Pendente</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: <strong>${esc(d.pix||'não informada')}</strong></small><small>Mensalidade: ${mensLabel(d)}</small>${d.foto_url?`<img src="${esc(d.foto_url)}" alt="Foto do motorista" style="width:72px;height:72px;border-radius:50%;object-fit:cover;border:1px solid var(--line);margin:8px 0">`:'<small>Sem foto de perfil</small>'}${d.doc_url?`<a href="${esc(d.doc_url)}" target="_blank" rel="noopener"><img src="${esc(d.doc_url)}" alt="CRLV" style="width:100%;max-width:260px;border-radius:10px;border:1px solid var(--line);margin:6px 0"></a>`:'<small>Sem foto do CRLV</small>'}<button class="btn" style="margin-top:9px" onclick="approve('${d.id}')">Aprovar motorista</button></div>`).join('')||'<div class="empty">Nenhum cadastro pendente.</div>';
