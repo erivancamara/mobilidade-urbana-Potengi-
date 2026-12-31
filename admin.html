@@ -115,6 +115,11 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 <div id="adminRoutes" style="margin-top:12px"></div>
 </div>
 <div class="card">
+<h3>Rotas fixas no mototáxi</h3>
+<p class="muted" style="font-size:12px;margin:0 0 8px">Escolha se as rotas com preço fixo aparecem para o passageiro quando ele escolhe Mototáxi. Quando não aparecem, o mototáxi é calculado pela distância (R$ 1,50/km).</p>
+<div id="rotaMotoBox"></div>
+</div>
+<div class="card">
 <h3 id="cupomFormTitle">Cupom promocional</h3>
 <p class="muted" style="font-size:12px;margin:0 0 8px">Cadastre um cupom de desconto. O passageiro digita o código na hora de pedir a viagem e o desconto entra no valor da corrida.</p>
 <div class="grid">
@@ -236,6 +241,17 @@ async function togglePlano(valor,liberar){
  if(r.error){alert('Não consegui alterar o plano: '+r.error.message);return}
  loadPlanos();
 }
+let ROTAS_MOTOTAXI=false;
+async function loadConfigRotas(){
+ const el=document.getElementById('rotaMotoBox');if(!el)return;
+ try{const {data,error}=await sb.from('config').select('chave,valor').eq('chave','rotas_mototaxi').limit(1);if(!error&&data&&data.length)ROTAS_MOTOTAXI=String(data[0].valor)==='sim'}catch(e){}
+ el.innerHTML=`<div class="item"><div class="row"><div><strong>Rotas fixas no mototáxi</strong><small class="muted">${ROTAS_MOTOTAXI?'Aparecem no pedido de mototáxi':'Não aparecem no pedido de mototáxi'}</small></div><span class="status" style="${ROTAS_MOTOTAXI?'background:#e3f5e9;color:#1c654e':''}">${ROTAS_MOTOTAXI?'Mostrando':'Ocultas'}</span></div><button class="btn" style="margin-top:9px;${ROTAS_MOTOTAXI?'background:#6b7280':''}" onclick="toggleRotasMototaxi(${ROTAS_MOTOTAXI?0:1})">${ROTAS_MOTOTAXI?'Não mostrar no mototáxi':'Mostrar no mototáxi'}</button></div>`;
+}
+async function toggleRotasMototaxi(mostrar){
+ const r=await sb.from('config').upsert({chave:'rotas_mototaxi',valor:mostrar?'sim':'nao',atualizado_em:new Date().toISOString()});
+ if(r.error){alert('Não consegui salvar agora: '+r.error.message);return}
+ loadConfigRotas();
+}
 async function loadAll(){
 if(!sb){render();return}
 const [m,p,r,ps,av,cu]=await Promise.all([
@@ -252,7 +268,7 @@ if(!ps.error&&ps.data)passageiros=ps.data;
 if(!av.error&&av.data)avaliacoes=av.data;
 if(!cu.error&&cu.data)cupons=cu.data;
 if(!r.error&&r.data){db.routes=r.data.map(x=>({id:x.id,from:x.origem,to:x.destino,price:Number(x.preco)}));localStorage.setItem(KEY,JSON.stringify(db))}
-render();loadFinanceiro();loadPlanos();
+render();loadFinanceiro();loadPlanos();loadConfigRotas();
 }
 function render(){
 const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end"><strong>${money(r.price)}</strong><button class="btn secondary" style="width:auto;padding:8px 12px" onclick="editRoute('${r.id}')">Editar</button><button class="btn warn" style="width:auto;padding:8px 12px" onclick="deleteRoute('${r.id}')">Apagar</button></div></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';
