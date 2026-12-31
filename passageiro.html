@@ -89,7 +89,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <small class="muted" style="font-size:12px">Você propõe o valor. O motorista aceita ou responde com outro valor, até vocês fecharem. Com preço proposto o cupom não é aplicado.</small>
 </div>
 </div>
-<p class="muted" style="font-size:12px">Rotas com preço fixo cadastrado usam o valor da rota. Nos demais trajetos: carro R$ 3,00/km (mínimo R$ 15,00), mototáxi R$ 1,50/km (mínimo R$ 5,00) e lotação R$ 10,00 fixo, independente da distância. Digite e escolha o lugar na lista: ruas, bairros, cidades, sítios e comunidades rurais da região. A distância é calculada pela rota de carro entre os dois pontos escolhidos (OpenStreetMap); você pode ajustar o número se quiser.</p>
+<p class="muted" style="font-size:12px">Rotas com preço fixo cadastrado usam o valor da rota. Nos demais trajetos: carro R$ 15,00 até 2 km e R$ 3,00 por km extra; mototáxi R$ 5,00 até 2 km e R$ 1,50 por km extra; lotação R$ 10,00 fixo, independente da distância. Digite e escolha o lugar na lista: ruas, bairros, cidades, sítios e comunidades rurais da região. A distância é calculada pela rota de carro entre os dois pontos escolhidos (OpenStreetMap); você pode ajustar o número se quiser.</p>
 <button class="btn" id="requestRide">Solicitar viagem</button>
 <p id="requestMsg" class="notice hidden" style="margin-bottom:0"></p>
 </div>
@@ -117,7 +117,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <p id="avaliacaoMsg" class="notice hidden" style="margin-bottom:0"></p>
 </div>
 </div>
-<div class="card" id="rotasCard"><h3>Rotas com preço fixo</h3><p class="muted" style="font-size:12px;margin:0 0 8px">Toque em uma rota para preencher a saída e o destino na sua solicitação.</p><p class="muted hidden" id="rotasAviso" style="font-size:13px;margin:0">As rotas com preço fixo não valem para viagens de mototáxi. O valor do mototáxi é calculado pela distância (R$ 1,50/km), com mínimo de R$ 5,00.</p><div id="passengerRoutes"></div></div>
+<div class="card" id="rotasCard"><h3>Rotas com preço fixo</h3><p class="muted" style="font-size:12px;margin:0 0 8px">Toque em uma rota para preencher a saída e o destino na sua solicitação.</p><p class="muted hidden" id="rotasAviso" style="font-size:13px;margin:0">As rotas com preço fixo não valem para viagens de mototáxi. O valor do mototáxi é R$ 5,00 até 2 km e R$ 1,50 por km extra.</p><div id="passengerRoutes"></div></div>
 <div class="card"><h3>Motoristas online agora</h3>
 <div id="mapaMotoristas" style="height:300px;border-radius:14px;overflow:hidden;border:1px solid var(--line)"></div>
 <div id="motoristasLista" class="empty">Nenhum motorista online com localização no momento.</div>
@@ -140,6 +140,7 @@ const KEY='mu_potengi_v1';
 const RATES={'Carro':3.00,'Mototáxi':1.50};
 const FIXED={'Lotação':10.00};
 const MIN_FARE={'Carro':15.00,'Mototáxi':5.00};
+const MIN_KM=2;
 const initial={routes:[],drivers:[],rides:[]};
 let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
@@ -151,7 +152,7 @@ async function loadConfig(){try{if(!sb)return;const {data,error}=await sb.from('
 function fixedFor(t){return FIXED[t]!==undefined?FIXED[t]:null}
 function minFareFor(t){return MIN_FARE[t]!==undefined?MIN_FARE[t]:null}
 function routeMatch(a,b){return db.routes.find(r=>(r.from.toLowerCase()===a.trim().toLowerCase()&&r.to.toLowerCase()===b.trim().toLowerCase())||(r.from.toLowerCase()===b.trim().toLowerCase()&&r.to.toLowerCase()===a.trim().toLowerCase()))}
-function estimate(){const a=document.getElementById('origin').value,b=document.getElementById('destination').value,km=Number(document.getElementById('distance').value||0),t=document.getElementById('transport').value,r=rotasValem(t)?routeMatch(a,b):null;if(r)return Number(r.price);const f=fixedFor(t);if(f!==null)return f;if(!(km>0))return 0;const v=km*rateFor(t),m=minFareFor(t);return m!==null&&v<m?m:v}
+function estimate(){const a=document.getElementById('origin').value,b=document.getElementById('destination').value,km=Number(document.getElementById('distance').value||0),t=document.getElementById('transport').value,r=rotasValem(t)?routeMatch(a,b):null;if(r)return Number(r.price);const f=fixedFor(t);if(f!==null)return f;if(!(km>0))return 0;const m=minFareFor(t);if(m!==null)return km<=MIN_KM?m:m+(km-MIN_KM)*rateFor(t);return km*rateFor(t)}
 let cupomAplicado=null;
 function hojeLocal(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function cupomDesc(c){return c.tipo==='percentual'?Number(c.valor).toLocaleString('pt-BR')+'%':money(c.valor)}
@@ -174,7 +175,7 @@ updateEstimate();
 }
 document.getElementById('aplicarCupom').onclick=aplicarCupom;
 document.getElementById('cupom').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();aplicarCupom()}});
-function updateEstimate(){const t=document.getElementById('transport').value,f=fixedFor(t),d=document.getElementById('distance'),btn=document.getElementById('calcDistance');d.disabled=f!==null;btn.disabled=f!==null;if(f!==null)d.value='';const r=rotasValem(t)?routeMatch(document.getElementById('origin').value,document.getElementById('destination').value):null;const base=estimate();if(cupomAplicado&&Number(cupomAplicado.valor_minimo)>0&&base<Number(cupomAplicado.valor_minimo)){cupomAplicado=null;msgCupom('O cupom não vale para este valor de corrida.',false)}const desc=descontoDe(base);document.getElementById('estimate').textContent=money(Math.max(0,base-desc));const cd=document.getElementById('cupomDesconto');if(desc>0){cd.classList.remove('hidden');cd.textContent='Cupom '+cupomAplicado.codigo+': -'+money(desc)+' (de '+money(base)+')'}else{cd.classList.add('hidden');cd.textContent=''}document.getElementById('ratePill').textContent=r?'Rota fixa':(f!==null?money(f)+' fixo':money(rateFor(t))+'/km'+(minFareFor(t)!==null?' · mín. '+money(minFareFor(t)):''));const vtp=document.getElementById('valorTabelaPill');if(vtp)vtp.textContent='Tabela '+money(Math.max(0,base-desc));sincronizarRotaSelect()}
+function updateEstimate(){const t=document.getElementById('transport').value,f=fixedFor(t),d=document.getElementById('distance'),btn=document.getElementById('calcDistance');d.disabled=f!==null;btn.disabled=f!==null;if(f!==null)d.value='';const r=rotasValem(t)?routeMatch(document.getElementById('origin').value,document.getElementById('destination').value):null;const base=estimate();if(cupomAplicado&&Number(cupomAplicado.valor_minimo)>0&&base<Number(cupomAplicado.valor_minimo)){cupomAplicado=null;msgCupom('O cupom não vale para este valor de corrida.',false)}const desc=descontoDe(base);document.getElementById('estimate').textContent=money(Math.max(0,base-desc));const cd=document.getElementById('cupomDesconto');if(desc>0){cd.classList.remove('hidden');cd.textContent='Cupom '+cupomAplicado.codigo+': -'+money(desc)+' (de '+money(base)+')'}else{cd.classList.add('hidden');cd.textContent=''}document.getElementById('ratePill').textContent=r?'Rota fixa':(f!==null?money(f)+' fixo':(minFareFor(t)!==null?money(minFareFor(t))+' até '+MIN_KM+' km + '+money(rateFor(t))+'/km':money(rateFor(t))+'/km'));const vtp=document.getElementById('valorTabelaPill');if(vtp)vtp.textContent='Tabela '+money(Math.max(0,base-desc));sincronizarRotaSelect()}
 const _pp=document.getElementById('proporPreco'),_pb=document.getElementById('proporBox'),_vp=document.getElementById('valorProposto');
 function _syncPropor(){_pb.classList.toggle('hidden',!_pp.checked);if(_pp.checked&&!_vp.value){const b=estimate();if(b>0)_vp.value=String(Math.round(b*100)/100)}const pill=document.getElementById('valorTabelaPill');if(pill)pill.textContent='Tabela '+money(estimate())}
 _pp.addEventListener('change',_syncPropor);
