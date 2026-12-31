@@ -79,10 +79,38 @@ async function geocode(q){
  const p=dentro||j[0];return {lat:Number(p.lat),lon:Number(p.lon),name:p.display_name};
 }
 
+
+const SAT_KEY='mu_satelite';
+function addBotaoSatelite(map, osm){
+ if(!map||!osm||!window.L)return;
+ const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagens © Esri, Maxar, Earthstar Geographics'});
+ const rot=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19});
+ let on=false,btn=null;
+ function aplicar(v){
+  on=v;
+  if(on){if(map.hasLayer(osm))map.removeLayer(osm);sat.addTo(map);rot.addTo(map);}
+  else{if(map.hasLayer(sat))map.removeLayer(sat);if(map.hasLayer(rot))map.removeLayer(rot);if(!map.hasLayer(osm))osm.addTo(map);}
+  if(btn)btn.textContent=on?'🗺️ Mapa':'🛰️ Satélite';
+  try{localStorage.setItem(SAT_KEY,on?'1':'0')}catch(e){}
+ }
+ const ctl=L.control({position:'topright'});
+ ctl.onAdd=function(){
+  const d=L.DomUtil.create('div','leaflet-bar');
+  btn=L.DomUtil.create('a','',d);
+  btn.href='#';btn.title='Ver o mapa em imagem de satélite';
+  btn.style.cssText='width:auto;padding:0 8px;font-size:12px;font-weight:700;line-height:28px;text-decoration:none;color:#123b32;background:#fff';
+  L.DomEvent.disableClickPropagation(d);
+  L.DomEvent.on(btn,'click',e=>{L.DomEvent.preventDefault(e);aplicar(!on)});
+  return d;
+ };
+ ctl.addTo(map);
+ let salvo='0';try{salvo=localStorage.getItem(SAT_KEY)||'0'}catch(e){}
+ if(salvo==='1')aplicar(true); else if(btn)btn.textContent='🛰️ Satélite';
+}
 function initMapa(){
  if(!window.L||mapa)return;
  mapa=L.map('mapa',{scrollWheelZoom:false}).setView(CENTRO,12);
- L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(mapa);
+ const osmMapa=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(mapa); addBotaoSatelite(mapa, osmMapa);
 }
 
 function enquadrar(){

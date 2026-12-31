@@ -497,7 +497,35 @@ if(sb){sb.channel('alertas-admin').on('postgres_changes',{event:'*',schema:'publ
 
 let mapaAdmin=null,marcadoresAdmin={},idsAdmin='';
 const CENTRO_ADMIN=[-5.895,-35.628];
-function initMapaAdmin(){if(!window.L||mapaAdmin)return;mapaAdmin=L.map('mapaAdmin',{scrollWheelZoom:false}).setView(CENTRO_ADMIN,12);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(mapaAdmin)}
+
+const SAT_KEY='mu_satelite';
+function addBotaoSatelite(map, osm){
+ if(!map||!osm||!window.L)return;
+ const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagens © Esri, Maxar, Earthstar Geographics'});
+ const rot=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19});
+ let on=false,btn=null;
+ function aplicar(v){
+  on=v;
+  if(on){if(map.hasLayer(osm))map.removeLayer(osm);sat.addTo(map);rot.addTo(map);}
+  else{if(map.hasLayer(sat))map.removeLayer(sat);if(map.hasLayer(rot))map.removeLayer(rot);if(!map.hasLayer(osm))osm.addTo(map);}
+  if(btn)btn.textContent=on?'🗺️ Mapa':'🛰️ Satélite';
+  try{localStorage.setItem(SAT_KEY,on?'1':'0')}catch(e){}
+ }
+ const ctl=L.control({position:'topright'});
+ ctl.onAdd=function(){
+  const d=L.DomUtil.create('div','leaflet-bar');
+  btn=L.DomUtil.create('a','',d);
+  btn.href='#';btn.title='Ver o mapa em imagem de satélite';
+  btn.style.cssText='width:auto;padding:0 8px;font-size:12px;font-weight:700;line-height:28px;text-decoration:none;color:#123b32;background:#fff';
+  L.DomEvent.disableClickPropagation(d);
+  L.DomEvent.on(btn,'click',e=>{L.DomEvent.preventDefault(e);aplicar(!on)});
+  return d;
+ };
+ ctl.addTo(map);
+ let salvo='0';try{salvo=localStorage.getItem(SAT_KEY)||'0'}catch(e){}
+ if(salvo==='1')aplicar(true); else if(btn)btn.textContent='🛰️ Satélite';
+}
+function initMapaAdmin(){if(!window.L||mapaAdmin)return;mapaAdmin=L.map('mapaAdmin',{scrollWheelZoom:false}).setView(CENTRO_ADMIN,12);const osmAdmin=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(mapaAdmin);addBotaoSatelite(mapaAdmin,osmAdmin)}
 function haQuantoAdmin(iso){if(!iso)return '';const s=Math.max(0,Math.round((Date.now()-new Date(iso).getTime())/1000));if(s<60)return 'agora';const m=Math.round(s/60);if(m<60)return 'há '+m+' min';const h=Math.round(m/60);return 'há '+h+' h'}
 function tipoVeiculoAdmin(d){const s=((d.tipo_servico||'')+' '+(d.veiculo||'')).toLowerCase();if(/moto|motot|cg\b|titan|fan\b|biz|pop\b|xre|bros|ybr|factor|start|lead|pcx|nmax|scooter|hornet|twister/.test(s))return 'moto';return 'carro'}
 function iconeAdmin(d){const emoji=tipoVeiculoAdmin(d)==='moto'?'\uD83C\uDFCD':'\uD83D\uDE97';return L.divIcon({className:'mk-admin',html:'<span class="mv-ico" style="font-size:26px;line-height:1;opacity:'+(d.online?'1':'.55')+'">'+emoji+'</span>',iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-16]})}
