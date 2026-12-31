@@ -59,6 +59,28 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 <p class="muted" style="font-size:12px;margin:0 0 8px">Pedidos de socorro enviados pelo botão vermelho da tela do motorista. Toque em "Marcar como resolvido" quando o caso estiver atendido.</p>
 <div id="sosLista"></div>
 </div>
+<div class="card" id="finCard">
+<h3>Financeiro</h3>
+<p class="muted" style="font-size:12px;margin:0 0 8px">Lançamentos diários: mensalidades pagas pelos motoristas e faturamento das viagens. Escolha o dia para ver e lançar.</p>
+<div class="field"><label for="finDia">Dia</label><input id="finDia" type="date" onchange="loadFinanceiro()"></div>
+<div id="finResumo" class="drv" style="margin-bottom:10px"></div>
+<div id="finDiaResumo" class="muted" style="font-size:12px;margin-bottom:8px"></div>
+<h4 style="margin:14px 0 6px;font-size:14px">Lançamentos do dia</h4>
+<div id="finLista" class="empty">Carregando...</div>
+<h4 style="margin:16px 0 6px;font-size:14px">Viagens concluídas pelo app neste dia</h4>
+<div id="finViagens" class="empty">Carregando...</div>
+<h4 style="margin:16px 0 6px;font-size:14px">Novo lançamento</h4>
+<div class="grid">
+<div class="field"><label for="finTipo">Tipo</label><select id="finTipo"><option value="viagem">Viagem</option><option value="mensalidade">Mensalidade</option><option value="outro">Outro</option></select></div>
+<div class="field"><label for="finValor">Valor (R$)</label><input id="finValor" type="number" min="0" step="0.01" placeholder="Ex.: 15,00"></div>
+</div>
+<div class="field"><label for="finMotorista">Motorista (opcional)</label><select id="finMotorista"><option value="">—</option></select></div>
+<div class="field"><label for="finDesc">Descrição (opcional)</label><input id="finDesc" placeholder="Ex.: Lotação São Paulo do Potengi → Barcelona"></div>
+<button class="btn" id="finAdd">Lançar no dia escolhido</button>
+<p id="finMsg" class="notice hidden" style="margin-bottom:0"></p>
+<h4 style="margin:16px 0 6px;font-size:14px">Mensalidades dos motoristas</h4>
+<div id="finMens" class="empty">Carregando...</div>
+</div>
 <div class="card">
 <h3>Alerta de bairro perigoso</h3>
 <p class="muted" style="font-size:12px">O alerta aparece em destaque na tela do passageiro e na do motorista.</p>
@@ -167,7 +189,7 @@ if(!p.error&&p.data)pedidos=p.data;
 if(!ps.error&&ps.data)passageiros=ps.data;
 if(!av.error&&av.data)avaliacoes=av.data;
 if(!r.error&&r.data){db.routes=r.data.map(x=>({id:x.id,from:x.origem,to:x.destino,price:Number(x.preco)}));localStorage.setItem(KEY,JSON.stringify(db))}
-render();
+render();loadFinanceiro();
 }
 function render(){
 const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><div style="display:flex;align-items:center;gap:10px"><strong>${money(r.price)}</strong><button class="btn warn" style="width:auto;padding:8px 12px" onclick="deleteRoute('${r.id}')">Apagar</button></div></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';
@@ -197,10 +219,103 @@ loadAll();
 }
 async function marcarMensalidade(id,mes){
 if(!sb)return;
+const d=motoristas.find(x=>String(x.id)===String(id));
+const mesAntes=d?d.mensalidade_paga_ate:null;
 const {error}=await sb.from('motoristas').update({mensalidade_paga_ate:mes}).eq('id',id);
 if(error){alert('Não consegui registrar o pagamento agora. Tente de novo.');return}
+if(d){
+ const m=mes||mesAntes;
+ if(m){await sb.from('financeiro').delete().eq('tipo','mensalidade').eq('motorista_id',id).eq('mes',m)}
+ if(mes){
+  const v=valorMens(d)||0;
+  const r=await sb.from('financeiro').insert({data:hojeISO(),tipo:'mensalidade',mes:mes,motorista_id:id,motorista_nome:d.nome,valor:v,descricao:'Mensalidade '+mesLabel(mes)});
+  if(r.error)alert('A mensalidade foi marcada como paga, mas não consegui lançar no financeiro. Lance manualmente.');
+ }
+}
 loadAll();
 }
+
+/* ===== Financeiro: lançamentos diários ===== */
+let financeiro=[],pedidosConcluidos=[];
+const isoDia=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const hojeISO=()=>isoDia(new Date());
+const diaLabel=iso=>{const p=String(iso||'').slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:''};
+const mesDe=iso=>String(iso||'').slice(0,7);
+const diaDeISO=iso=>{if(!iso)return '';const d=new Date(iso);return isNaN(d)?'':isoDia(d)};
+const TIPO_LABEL={mensalidade:'Mensalidade',viagem:'Viagem',outro:'Outro'};
+async function loadFinanceiro(){
+ if(!sb)return;
+ const elDia=document.getElementById('finDia');
+ if(!elDia.value)elDia.value=hojeISO();
+ const dia=elDia.value,mes=mesDe(dia);
+ const [y,m]=mes.split('-').map(Number);
+ const ini=new Date(y,m-1,1).toISOString(),fim=new Date(y,m,1).toISOString();
+ const [f,pe]=await Promise.all([
+  sb.from('financeiro').select('*').order('data',{ascending:false}).order('criado_em',{ascending:false}).limit(1000),
+  sb.from('pedidos').select('*').eq('status','concluido').gte('criado_em',ini).lt('criado_em',fim)
+ ]);
+ if(!f.error&&f.data)financeiro=f.data;
+ if(!pe.error&&pe.data)pedidosConcluidos=pe.data;
+ renderFinanceiro();
+}
+function renderFinanceiro(){
+ const elDia=document.getElementById('finDia');
+ if(!elDia)return;
+ if(!elDia.value)elDia.value=hojeISO();
+ const dia=elDia.value,mes=mesDe(dia);
+ const doMes=financeiro.filter(x=>mesDe(x.data)===mes);
+ const soma=(arr,t)=>arr.filter(x=>x.tipo===t).reduce((s,x)=>s+Number(x.valor||0),0);
+ const mens=soma(doMes,'mensalidade'),viagMan=soma(doMes,'viagem'),outros=soma(doMes,'outro');
+ const viagApp=pedidosConcluidos.reduce((s,r)=>s+Number(r.valor||0),0);
+ const totalMes=mens+viagMan+outros+viagApp;
+ const box=(rot,val)=>`<div><span>${rot}</span><b>${money(val)}</b></div>`;
+ document.getElementById('finResumo').innerHTML=box('Mensalidades ('+mesLabel(mes)+')',mens)+box('Viagens pelo app ('+mesLabel(mes)+')',viagApp)+box('Lançamentos manuais ('+mesLabel(mes)+')',viagMan+outros)+box('Total do mês',totalMes);
+ const doDia=financeiro.filter(x=>String(x.data).slice(0,10)===dia);
+ const viagDia=pedidosConcluidos.filter(r=>diaDeISO(r.criado_em)===dia);
+ const totDia=doDia.reduce((s,x)=>s+Number(x.valor||0),0)+viagDia.reduce((s,r)=>s+Number(r.valor||0),0);
+ document.getElementById('finDiaResumo').textContent='Dia '+diaLabel(dia)+': '+viagDia.length+' viagem(ns) pelo app ('+money(viagDia.reduce((s,r)=>s+Number(r.valor||0),0))+') + lançamentos ('+money(doDia.reduce((s,x)=>s+Number(x.valor||0),0))+') = '+money(totDia);
+ document.getElementById('finLista').className=doDia.length?'':'empty';
+ document.getElementById('finLista').innerHTML=doDia.length?doDia.map(x=>`<div class="item"><div class="row"><div><strong>${esc(TIPO_LABEL[x.tipo]||x.tipo)}${x.motorista_nome?' • '+esc(x.motorista_nome):''}</strong><small class="muted">${esc(x.descricao||'')}${x.mes?' • mês '+mesLabel(x.mes):''}</small></div><div style="display:flex;align-items:center;gap:10px"><strong>${money(x.valor)}</strong><button class="btn warn" style="width:auto;padding:8px 12px" onclick="apagarLancamento('${x.id}')">Apagar</button></div></div></div>`).join(''):'<div class="empty">Nenhum lançamento neste dia.</div>';
+ document.getElementById('finViagens').className=viagDia.length?'':'empty';
+ document.getElementById('finViagens').innerHTML=viagDia.length?viagDia.map(r=>{const d=motoristas.find(x=>String(x.id)===String(r.motorista_id));return `<div class="item"><div class="row"><strong>${esc(r.origem)} → ${esc(r.destino)}</strong><strong>${money(r.valor)}</strong></div><small class="muted">${esc(r.passageiro||'Passageiro')} • ${esc(r.tipo_servico||'')}${d?' • '+esc(d.nome):''} • ${esc((r.criado_em||'').slice(11,16))}</small></div>`}).join(''):'<div class="empty">Nenhuma viagem concluída pelo app neste dia.</div>';
+ const sel=document.getElementById('finMotorista');
+ const aprov=motoristas.filter(d=>d.ativo);
+ const atual=sel.value;
+ sel.innerHTML='<option value="">—</option>'+aprov.map(d=>`<option value="${esc(d.id)}">${esc(d.nome)}</option>`).join('');
+ if(atual&&aprov.some(d=>String(d.id)===String(atual)))sel.value=atual;
+ const elM=document.getElementById('finMens');
+ elM.className=aprov.length?'':'empty';
+ elM.innerHTML=aprov.length?aprov.map(d=>{const pago=d.mensalidade_paga_ate===mes;return `<div class="item"><div class="row"><div><strong>${esc(d.nome)}</strong><small class="muted">${esc(d.tipo_servico||'')} • ${mensLabel(d)}</small></div><span class="status" style="${pago?'background:#e3f5e9;color:#1c654e':''}">${pago?'Pago':'Pendente'}</span></div>${pago?`<button class="btn" style="margin-top:9px;background:#6b7280" onclick="marcarMensalidade('${d.id}',null)">Desfazer pagamento</button>`:`<button class="btn" style="margin-top:9px" onclick="marcarMensalidade('${d.id}','${mes}')">Registrar pagamento de ${mesLabel(mes)}</button>`}</div>`}).join(''):'<div class="empty">Nenhum motorista aprovado.</div>';
+}
+async function apagarLancamento(id){
+ if(!confirm('Apagar este lançamento?'))return;
+ if(!sb)return;
+ const {error}=await sb.from('financeiro').delete().eq('id',id);
+ if(error){alert('Não consegui apagar agora. Tente de novo.');return}
+ loadFinanceiro();
+}
+document.getElementById('finAdd').onclick=async()=>{
+ const msg=document.getElementById('finMsg');
+ const dia=document.getElementById('finDia').value||hojeISO();
+ const tipo=document.getElementById('finTipo').value;
+ const valor=Number(String(document.getElementById('finValor').value).replace(',','.'));
+ const mid=document.getElementById('finMotorista').value;
+ const desc=document.getElementById('finDesc').value.trim();
+ if(!valor||valor<=0){msg.textContent='Informe um valor maior que zero.';msg.classList.remove('hidden');return}
+ if(!sb){msg.textContent='Sem conexão com o banco agora.';msg.classList.remove('hidden');return}
+ const d=motoristas.find(x=>String(x.id)===String(mid));
+ const row={data:dia,tipo:tipo,valor:valor,descricao:desc||null,motorista_id:mid||null,motorista_nome:d?d.nome:null};
+ if(tipo==='mensalidade'){row.mes=mesDe(dia);if(!row.descricao)row.descricao='Mensalidade '+mesLabel(row.mes)}
+ const {error}=await sb.from('financeiro').insert(row);
+ if(error){
+  msg.textContent=(error.code==='23505')?'Já existe uma mensalidade lançada para esse motorista neste mês.':'Não consegui lançar agora. Tente de novo.';
+  msg.classList.remove('hidden');return;
+ }
+ if(tipo==='mensalidade'&&mid){await sb.from('motoristas').update({mensalidade_paga_ate:row.mes}).eq('id',mid)}
+ document.getElementById('finValor').value='';document.getElementById('finDesc').value='';
+ msg.textContent='Lançamento registrado.';msg.classList.remove('hidden');
+ loadAll();
+};
 async function approve(id){
 if(!sb)return;
 const d=motoristas.find(x=>String(x.id)===String(id)),upd={ativo:true};
@@ -267,7 +382,7 @@ function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 const cpfFmt=c=>{const d=String(c||'').replace(/\D/g,'');if(d.length!==11)return esc(c||'');return d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6,9)+'-'+d.slice(9)};
 const telFmt=t=>{const d=String(t||'').replace(/\D/g,'');if(d.length===11)return '('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7);if(d.length===10)return '('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6);return esc(t||'')};
 render();
-if(sb){sb.channel('admin-live').on('postgres_changes',{event:'*',schema:'public',table:'pedidos'},()=>loadAll()).on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>loadAll()).on('postgres_changes',{event:'*',schema:'public',table:'passageiros'},()=>loadAll()).subscribe()}
+if(sb){sb.channel('admin-live').on('postgres_changes',{event:'*',schema:'public',table:'pedidos'},()=>loadAll()).on('postgres_changes',{event:'*',schema:'public',table:'motoristas'},()=>loadAll()).on('postgres_changes',{event:'*',schema:'public',table:'passageiros'},()=>loadAll()).on('postgres_changes',{event:'*',schema:'public',table:'financeiro'},()=>loadFinanceiro()).subscribe()}
 
 /* ===== Alertas de emergência dos motoristas ===== */
 let sosLista=[],sosVistos=null,audioCtxAdmin=null;
