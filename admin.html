@@ -110,6 +110,25 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 <div id="adminRoutes" style="margin-top:12px"></div>
 </div>
 <div class="card">
+<h3 id="cupomFormTitle">Cupom promocional</h3>
+<p class="muted" style="font-size:12px;margin:0 0 8px">Cadastre um cupom de desconto. O passageiro digita o código na hora de pedir a viagem e o desconto entra no valor da corrida.</p>
+<div class="grid">
+<div class="field"><label for="cupCode">Código do cupom</label><input id="cupCode" placeholder="Ex.: MOB10" maxlength="20" autocapitalize="characters" style="text-transform:uppercase"></div>
+<div class="field"><label for="cupType">Tipo de desconto</label><select id="cupType"><option value="percentual">Percentual (%)</option><option value="valor">Valor fixo (R$)</option></select></div>
+</div>
+<div class="grid">
+<div class="field"><label for="cupValue">Valor do desconto</label><input id="cupValue" type="number" min="0" step="0.01" placeholder="Ex.: 10"></div>
+<div class="field"><label for="cupMin">Valor mínimo da corrida (opcional)</label><input id="cupMin" type="number" min="0" step="0.01" placeholder="Ex.: 15"></div>
+</div>
+<div class="grid">
+<div class="field"><label for="cupVal">Validade (opcional)</label><input id="cupVal" type="date"></div>
+<div class="field"><label for="cupAtivo">Situação</label><select id="cupAtivo"><option value="1">Ativo</option><option value="0">Desativado</option></select></div>
+</div>
+<button class="btn" id="addCupom">Cadastrar cupom</button>
+<button class="btn secondary hidden" id="cancelCupom" style="margin-top:8px" onclick="cancelEditCupom()">Cancelar edição</button>
+<div id="adminCupons" style="margin-top:12px"></div>
+</div>
+<div class="card">
 <h3>Motoristas aguardando aprovação</h3>
 <div id="pendingDrivers" class="empty">Nenhum cadastro pendente.</div>
 </div>
@@ -154,7 +173,7 @@ initSb();
 const KEY='mu_potengi_v1';
 const initial={routes:[],drivers:[],rides:[]};
 let db={...initial,...JSON.parse(localStorage.getItem(KEY)||'{}')};
-let motoristas=[],pedidos=[],passageiros=[],avaliacoes=[];
+let motoristas=[],pedidos=[],passageiros=[],avaliacoes=[],cupons=[];
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const MENSALIDADE={Carro:50,'Mototáxi':30};
 const mensalidadeDe=t=>MENSALIDADE[t]||null;
@@ -202,23 +221,26 @@ loadAll();
 };
 async function loadAll(){
 if(!sb){render();return}
-const [m,p,r,ps,av]=await Promise.all([
+const [m,p,r,ps,av,cu]=await Promise.all([
 sb.from('motoristas').select('*').order('criado_em',{ascending:false}),
 sb.from('pedidos').select('*').order('criado_em',{ascending:false}).limit(50),
 sb.from('rotas').select('*').order('criado_em',{ascending:true}),
 sb.from('passageiros').select('*').order('atualizado_em',{ascending:false}),
-sb.from('avaliacoes').select('*').order('criado_em',{ascending:false}).limit(100)
+sb.from('avaliacoes').select('*').order('criado_em',{ascending:false}).limit(100),
+sb.from('cupons').select('*').order('criado_em',{ascending:false})
 ]);
 if(!m.error&&m.data)motoristas=m.data;
 if(!p.error&&p.data)pedidos=p.data;
 if(!ps.error&&ps.data)passageiros=ps.data;
 if(!av.error&&av.data)avaliacoes=av.data;
+if(!cu.error&&cu.data)cupons=cu.data;
 if(!r.error&&r.data){db.routes=r.data.map(x=>({id:x.id,from:x.origem,to:x.destino,price:Number(x.preco)}));localStorage.setItem(KEY,JSON.stringify(db))}
 render();loadFinanceiro();
 }
 function render(){
 const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end"><strong>${money(r.price)}</strong><button class="btn secondary" style="width:auto;padding:8px 12px" onclick="editRoute('${r.id}')">Editar</button><button class="btn warn" style="width:auto;padding:8px 12px" onclick="deleteRoute('${r.id}')">Apagar</button></div></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';
 document.getElementById('adminRoutes').innerHTML=routeHtml;
+renderCupons();
 const pend=motoristas.filter(d=>!d.ativo),aprov=motoristas.filter(d=>d.ativo);
 document.getElementById('pendingDrivers').innerHTML=pend.map(d=>`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">Pendente</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: <strong>${esc(d.pix||'não informada')}</strong></small><small>Mensalidade: ${mensLabel(d)}</small>${d.foto_url?`<img src="${esc(d.foto_url)}" alt="Foto do motorista" style="width:72px;height:72px;border-radius:50%;object-fit:cover;border:1px solid var(--line);margin:8px 0">`:'<small>Sem foto de perfil</small>'}${d.doc_url?`<a href="${esc(d.doc_url)}" target="_blank" rel="noopener"><img src="${esc(d.doc_url)}" alt="CRLV" style="width:100%;max-width:260px;border-radius:10px;border:1px solid var(--line);margin:6px 0"></a>`:'<small>Sem foto do CRLV</small>'}<button class="btn" style="margin-top:9px" onclick="approve('${d.id}')">Aprovar motorista</button></div>`).join('')||'<div class="empty">Nenhum cadastro pendente.</div>';
 document.getElementById('approvedTitle').textContent='Motoristas aprovados'+(aprov.length?' ('+aprov.length+')':'');
@@ -236,6 +258,70 @@ document.getElementById('avaliacoesTitle').textContent='Avaliações dos passage
 document.getElementById('avaliacoesLista').innerHTML=(resumo?'<div style="margin-bottom:8px">'+resumo+'</div>':'')+(lista||'<div class="empty">Nenhuma avaliação recebida ainda.</div>');
 document.getElementById('rides').innerHTML=pedidos.map(r=>`<div class="item"><div class="row"><div style="display:flex;align-items:center;gap:8px">${r.foto_url?`<img src="${esc(r.foto_url)}" alt="Foto do passageiro" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:1px solid var(--line)">`:''}<strong>${esc(r.origem)} → ${esc(r.destino)}</strong></div><span class="status">${esc(r.status)}</span></div><small>${esc(r.passageiro)}${r.cpf?' • CPF '+cpfFmt(r.cpf):''}${r.telefone?' • '+telFmt(r.telefone):''} • ${esc(r.tipo_servico)} • ${money(r.valor)}${r.km?' • '+String(r.km).replace('.',',')+' km':''} • ${esc((r.criado_em||'').slice(0,16).replace('T',' '))}</small></div>`).join('')||'<div class="empty">Nenhuma solicitação registrada.</div>';
 }
+function cupomDesc(c){return c.tipo==='percentual'?Number(c.valor).toLocaleString('pt-BR')+'%':money(c.valor)}
+function cupomValidade(c){if(!c.validade)return 'sem validade';const [y,m,d]=String(c.validade).split('-');return 'até '+d+'/'+m+'/'+y}
+function renderCupons(){
+const el=document.getElementById('adminCupons');if(!el)return;
+if(!cupons.length){el.innerHTML='<div class="empty">Nenhum cupom cadastrado ainda.</div>';return}
+const _d=new Date();const hoje=_d.getFullYear()+'-'+String(_d.getMonth()+1).padStart(2,'0')+'-'+String(_d.getDate()).padStart(2,'0');
+el.innerHTML=cupons.map(c=>{
+ const vencido=c.validade&&String(c.validade)<hoje;
+ const st=!c.ativo?'Desativado':(vencido?'Vencido':'Ativo');
+ return `<div class="route"><div class="row"><div><strong>${esc(c.codigo)}</strong><small class="muted">${cupomDesc(c)} de desconto • ${cupomValidade(c)}${Number(c.valor_minimo)>0?' • mínimo '+money(c.valor_minimo):''} • ${Number(c.usos||0)} uso(s)</small></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end"><span class="status">${st}</span><button class="btn secondary" style="width:auto;padding:8px 12px" onclick="editCupom('${c.id}')">Editar</button><button class="btn secondary" style="width:auto;padding:8px 12px" onclick="toggleCupom('${c.id}',${c.ativo?'false':'true'})">${c.ativo?'Desativar':'Ativar'}</button><button class="btn warn" style="width:auto;padding:8px 12px" onclick="deleteCupom('${c.id}')">Apagar</button></div></div></div>`;
+}).join('');
+}
+let editCupomId=null;
+function editCupom(id){
+const c=cupons.find(x=>String(x.id)===String(id));if(!c)return;
+editCupomId=c.id;
+document.getElementById('cupCode').value=c.codigo||'';
+document.getElementById('cupType').value=c.tipo||'percentual';
+document.getElementById('cupValue').value=c.valor;
+document.getElementById('cupMin').value=Number(c.valor_minimo)>0?c.valor_minimo:'';
+document.getElementById('cupVal').value=c.validade||'';
+document.getElementById('cupAtivo').value=c.ativo?'1':'0';
+document.getElementById('cupomFormTitle').textContent='Editar cupom';
+document.getElementById('addCupom').textContent='Salvar alterações';
+document.getElementById('cancelCupom').classList.remove('hidden');
+document.getElementById('cupomFormTitle').scrollIntoView({behavior:'smooth',block:'center'});
+}
+function cancelEditCupom(){
+editCupomId=null;
+['cupCode','cupValue','cupMin','cupVal'].forEach(i=>document.getElementById(i).value='');
+document.getElementById('cupType').value='percentual';
+document.getElementById('cupAtivo').value='1';
+document.getElementById('cupomFormTitle').textContent='Cupom promocional';
+document.getElementById('addCupom').textContent='Cadastrar cupom';
+document.getElementById('cancelCupom').classList.add('hidden');
+}
+async function toggleCupom(id,ativo){
+if(sb){const {error}=await sb.from('cupons').update({ativo}).eq('id',id);if(error){alert('Não consegui alterar o cupom agora. Tente de novo.');return}}
+loadAll();
+}
+async function deleteCupom(id){
+if(!confirm('Apagar este cupom?'))return;
+if(sb){const {error}=await sb.from('cupons').delete().eq('id',id);if(error){alert('Não consegui apagar o cupom agora. Tente de novo.');return}}
+loadAll();
+}
+document.getElementById('addCupom').onclick=async()=>{
+const codigo=document.getElementById('cupCode').value.trim().toUpperCase();
+const tipo=document.getElementById('cupType').value;
+const valor=Number(document.getElementById('cupValue').value);
+const minimo=Number(document.getElementById('cupMin').value||0);
+const validade=document.getElementById('cupVal').value||null;
+const ativo=document.getElementById('cupAtivo').value==='1';
+if(!codigo||!valor||valor<=0){alert('Informe o código e um valor de desconto válido.');return}
+if(tipo==='percentual'&&valor>100){alert('O desconto percentual não pode passar de 100%.');return}
+if(!sb){alert('Sem conexão com o banco agora.');return}
+if(editCupomId!=null){
+ const {error}=await sb.from('cupons').update({codigo,tipo,valor,valor_minimo:minimo,validade,ativo}).eq('id',editCupomId);
+ if(error){alert(error.code==='23505'?'Já existe um cupom com esse código.':'Não consegui salvar o cupom agora. Tente de novo.');return}
+ cancelEditCupom();loadAll();return;
+}
+const {error}=await sb.from('cupons').insert({codigo,tipo,valor,valor_minimo:minimo,validade,ativo});
+if(error){alert(error.code==='23505'?'Já existe um cupom com esse código.':'Não consegui salvar o cupom agora. Tente de novo.');return}
+cancelEditCupom();loadAll();
+};
 async function deleteRoute(id){
 if(!confirm('Apagar esta rota?'))return;
 if(sb){const {error}=await sb.from('rotas').delete().eq('id',id);if(error){alert('Não consegui apagar a rota agora. Tente de novo.');return}}
