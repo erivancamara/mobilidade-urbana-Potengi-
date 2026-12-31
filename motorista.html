@@ -50,6 +50,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 .lbl-lugar.l1{font-size:13px;font-weight:800;color:#0f3d2e;letter-spacing:.2px}
 .lbl-lugar.l2{font-size:11px;font-weight:700;color:#374151}
 .lbl-lugar.l3{font-size:10px;font-weight:600;color:#4b5563}
+.ctl-txt{background:transparent!important;border:none!important;box-shadow:none!important}
+.ctl-txt a{background:transparent!important;border:none!important;box-shadow:none!important;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff,0 0 2px #fff,0 0 1px #fff}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
@@ -711,15 +713,15 @@ function addCamadaLugares(map){
    L.marker([it[1],it[2]],{icon:ic,interactive:false,keyboard:false}).addTo(grupo);
   }
  }
- function pintar(){ if(!btn)return; btn.style.background=on?'#123b32':'#fff'; btn.style.color=on?'#fff':'#6b7280'; }
+ function pintar(){ if(!btn)return; btn.style.color=on?'#0f3d2e':'#8a8f98'; btn.style.opacity=on?'1':'.7'; }
  function aplicar(v){ on=v; try{localStorage.setItem('mu_nomes',on?'1':'0')}catch(e){} pintar(); desenhar(); }
  const ctl=L.control({position:'topright'});
  ctl.onAdd=function(){
-  const d=L.DomUtil.create('div','leaflet-bar');
+  const d=L.DomUtil.create('div','ctl-txt');
   btn=L.DomUtil.create('a','',d);
   btn.href='#';btn.title='Mostrar ou esconder os nomes de sítios, ruas e comércios';
   btn.textContent='🏷️ Nomes';
-  btn.style.cssText='width:auto;padding:0 8px;font-size:12px;font-weight:700;line-height:28px;text-decoration:none;border-radius:4px';
+  btn.style.cssText='width:auto;padding:0 6px;font-size:12px;font-weight:700;line-height:24px;text-decoration:none;background:transparent;border:none;box-shadow:none';
   L.DomEvent.disableClickPropagation(d);
   L.DomEvent.on(btn,'click',e=>{L.DomEvent.preventDefault(e);aplicar(!on)});
   return d;
@@ -744,10 +746,10 @@ function addBotaoSatelite(map, osm){
  }
  const ctl=L.control({position:'topright'});
  ctl.onAdd=function(){
-  const d=L.DomUtil.create('div','leaflet-bar');
+  const d=L.DomUtil.create('div','ctl-txt');
   btn=L.DomUtil.create('a','',d);
   btn.href='#';btn.title='Ver o mapa em imagem de satélite';
-  btn.style.cssText='width:auto;padding:0 8px;font-size:12px;font-weight:700;line-height:28px;text-decoration:none;color:#123b32;background:#fff';
+  btn.style.cssText='width:auto;padding:0 6px;font-size:12px;font-weight:700;line-height:24px;text-decoration:none;color:#0f3d2e;background:transparent;border:none;box-shadow:none';
   L.DomEvent.disableClickPropagation(d);
   L.DomEvent.on(btn,'click',e=>{L.DomEvent.preventDefault(e);aplicar(!on)});
   return d;
