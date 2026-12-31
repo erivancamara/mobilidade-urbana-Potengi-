@@ -99,10 +99,8 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 </div>
 <div class="card">
 <h3>Planos mensais dos motoristas</h3>
-<div class="row"><div><div class="muted">Grátis</div><div class="price">R$ 0/mês</div></div></div>
-<div class="row"><div><div class="muted">Carro</div><div class="price">R$ 50/mês</div></div></div>
-<div class="row"><div><div class="muted">Moto</div><div class="price">R$ 30/mês</div></div></div>
-<p class="muted" style="font-size:12px">O motorista escolhe o plano no cadastro. O plano grátis não tem mensalidade e não bloqueia o motorista por atraso.</p>
+<p class="muted" style="font-size:12px;margin:0 0 8px">Só os planos liberados aparecem no cadastro do motorista. O plano grátis não tem mensalidade e não bloqueia o motorista por atraso.</p>
+<div id="planosLista"></div>
 </div>
 <div class="card">
 <h3 id="routeFormTitle">Cadastrar preço fixo por rota</h3>
@@ -227,6 +225,17 @@ else{db.routes.push({id:Date.now(),from,to,price});localStorage.setItem(KEY,JSON
 document.getElementById('rfrom').value='';document.getElementById('rto').value='';document.getElementById('rprice').value='';
 loadAll();
 };
+let PLANOS_ADMIN=[{valor:0,nome:'Grátis',liberado:true},{valor:50,nome:'Carro',liberado:false},{valor:30,nome:'Moto',liberado:false}];
+async function loadPlanos(){
+ const el=document.getElementById('planosLista');if(!el)return;
+ try{const {data,error}=await sb.from('planos').select('valor,nome,liberado');if(!error&&data&&data.length)PLANOS_ADMIN=data.map(r=>({valor:Number(r.valor),nome:r.nome,liberado:!!r.liberado})).sort((a,b)=>a.valor-b.valor)}catch(e){}
+ el.innerHTML=PLANOS_ADMIN.map(p=>`<div class="item"><div class="row"><div><strong>${esc(p.nome)}</strong><small class="muted">${p.valor===0?'R$ 0/mês':money(p.valor)+' por mês'}</small></div><span class="status" style="${p.liberado?'background:#e3f5e9;color:#1c654e':''}">${p.liberado?'Liberado':'Bloqueado'}</span></div><button class="btn" style="margin-top:9px;${p.liberado?'background:#6b7280':''}" onclick="togglePlano(${p.valor},${p.liberado?0:1})">${p.liberado?'Bloquear plano':'Liberar plano'}</button></div>`).join('');
+}
+async function togglePlano(valor,liberar){
+ const r=await sb.from('planos').update({liberado:!!liberar}).eq('valor',valor);
+ if(r.error){alert('Não consegui alterar o plano: '+r.error.message);return}
+ loadPlanos();
+}
 async function loadAll(){
 if(!sb){render();return}
 const [m,p,r,ps,av,cu]=await Promise.all([
@@ -243,7 +252,7 @@ if(!ps.error&&ps.data)passageiros=ps.data;
 if(!av.error&&av.data)avaliacoes=av.data;
 if(!cu.error&&cu.data)cupons=cu.data;
 if(!r.error&&r.data){db.routes=r.data.map(x=>({id:x.id,from:x.origem,to:x.destino,price:Number(x.preco)}));localStorage.setItem(KEY,JSON.stringify(db))}
-render();loadFinanceiro();
+render();loadFinanceiro();loadPlanos();
 }
 function render(){
 const routeHtml=db.routes.length?db.routes.map(r=>`<div class="route"><div class="row"><div><strong>${esc(r.from)} ↔ ${esc(r.to)}</strong><small class="muted">Preço fixo • válido nos dois sentidos</small></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end"><strong>${money(r.price)}</strong><button class="btn secondary" style="width:auto;padding:8px 12px" onclick="editRoute('${r.id}')">Editar</button><button class="btn warn" style="width:auto;padding:8px 12px" onclick="deleteRoute('${r.id}')">Apagar</button></div></div></div>`).join(''):'<div class="empty">Nenhuma rota fixa cadastrada ainda.</div>';

@@ -167,9 +167,12 @@ const mesLabel=m=>{if(!m)return '';const p=String(m).split('-');return p[1]+'/'+
 const valorMens=d=>d.mensalidade!=null?Number(d.mensalidade):mensalidadeDe(d.tipo_servico);
 const emDia=d=>valorMens(d)===0||d.mensalidade_paga_ate===mesAtual();
 function mensalidadeTexto(d){const v=valorMens(d);if(v==null)return 'Mensalidade: a definir';if(v===0)return 'Plano grátis • sem mensalidade';return 'Mensalidade: '+money(v)+' por mês • '+(emDia(d)?'paga em '+mesLabel(d.mensalidade_paga_ate):'em atraso')}
-function updateMensalidadeInfo(){const v=mensalidadeDe(document.getElementById('dtype').value);const sel=document.getElementById('dplano');if(sel)sel.value=String(v==null?0:v)}
+let PLANOS_LIBERADOS=null;
+function updateMensalidadeInfo(){const sel=document.getElementById('dplano');if(!sel)return;const v=mensalidadeDe(document.getElementById('dtype').value);const opts=[...sel.options].map(o=>Number(o.value)).filter(n=>!isNaN(n));if(v!=null&&opts.includes(v))sel.value=String(v);else if(opts.length)sel.value=String(opts[0])}
+async function carregarPlanos(){try{if(!sb)return;const {data,error}=await sb.from('planos').select('valor,liberado');if(error||!data||!data.length)return;const lib=data.filter(p=>p.liberado).map(p=>Number(p.valor));PLANOS_LIBERADOS=lib;const sel=document.getElementById('dplano');if(!sel)return;if(!lib.length){sel.innerHTML='<option value="">Nenhum plano liberado no momento</option>';return}sel.innerHTML=PLANOS.filter(p=>lib.includes(p.v)).map(p=>`<option value="${p.v}">${p.nome} — ${p.desc}</option>`).join('');updateMensalidadeInfo()}catch(e){}}
 document.getElementById('dtype').addEventListener('change',updateMensalidadeInfo);
 updateMensalidadeInfo();
+carregarPlanos();
 /* ===== Senha do motorista: guardada no Supabase so como hash (SHA-256 com sal, varias rodadas) ===== */
 const SHA_K=[1116352408,1899447441,3049323471,3921009573,961987163,1508970993,2453635748,2870763221,3624381080,310598401,607225278,1426881987,1925078388,2162078206,2614888103,3248222580,3835390401,4022224774,264347078,604807628,770255983,1249150122,1555081692,1996064986,2554220882,2821834349,2952996808,3210313671,3336571891,3584528711,113926993,338241895,666307205,773529912,1294757372,1396182291,1695183700,1986661051,2177026350,2456956037,2730485921,2820302411,3259730800,3345764771,3516065817,3600352804,4094571909,275423344,430227734,506948616,659060556,883997877,958139571,1322822218,1537002063,1747873779,1955562222,2024104815,2227730452,2361852424,2428436474,2756734187,3204031479,3329325298];
 const SHA_H=[1779033703,3144134277,1013904242,2773480762,1359893119,2600822924,528734635,1541459225];
@@ -295,6 +298,7 @@ const name=document.getElementById('dname').value.trim(),phone=document.getEleme
 if(!name||!phone){alert('Informe nome e telefone.');return}
 if(!pix){alert('Informe sua chave Pix para receber o pagamento.');return}
 if(senha.length<4){alert('Crie uma senha com pelo menos 4 caracteres.');return}
+if(document.getElementById('dplano').value===''){alert('Nenhum plano liberado no momento. Fale com o administrador.');return}
 const fotoFile=document.getElementById('dfoto').files[0],docFile=document.getElementById('ddoc').files[0];
 if(!fotoFile){alert('Envie sua foto de perfil.');return}
 if(!docFile){alert('Envie a foto do documento do veículo (CRLV).');return}
