@@ -88,7 +88,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:14px}
 <div class="grid">
 <div class="field"><label for="dphone">Telefone / WhatsApp</label><input id="dphone" placeholder="(84) 99999-9999"></div>
 <div class="field"><label for="dtype">Tipo de transporte</label><select id="dtype"><option>Carro</option><option>Mototáxi</option><option>Lotação</option></select></div>
-<div class="field"><label>Mensalidade</label><div id="mensalidadeInfo" style="font-weight:700">R$ 50,00 por mês</div></div>
+<div class="field"><label for="dplano">Plano mensal</label><select id="dplano"><option value="0">Grátis — R$ 0/mês</option><option value="50">Carro — R$ 50/mês</option><option value="30">Moto — R$ 30/mês</option></select></div>
 </div>
 <div class="grid">
 <div class="field"><label for="dvehicle">Modelo do veículo</label><input id="dvehicle" placeholder="Ex.: Uno, Honda CG"></div>
@@ -160,13 +160,14 @@ const intentOn=()=>localStorage.getItem(INTENT_KEY)==='1';
 const setIntent=v=>localStorage.setItem(INTENT_KEY,v?'1':'0');
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const MENSALIDADE={Carro:50,'Mototáxi':30};
+const PLANOS=[{v:0,nome:'Grátis',desc:'R$ 0/mês'},{v:50,nome:'Carro',desc:'R$ 50/mês'},{v:30,nome:'Moto',desc:'R$ 30/mês'}];
 const mensalidadeDe=t=>MENSALIDADE[t]||null;
 const mesAtual=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const mesLabel=m=>{if(!m)return '';const p=String(m).split('-');return p[1]+'/'+p[0]};
-const emDia=d=>d.mensalidade_paga_ate===mesAtual();
 const valorMens=d=>d.mensalidade!=null?Number(d.mensalidade):mensalidadeDe(d.tipo_servico);
-function mensalidadeTexto(d){const v=valorMens(d);if(v==null)return 'Mensalidade: a definir';return 'Mensalidade: '+money(v)+' por mês • '+(emDia(d)?'paga em '+mesLabel(d.mensalidade_paga_ate):'em atraso')}
-function updateMensalidadeInfo(){const v=mensalidadeDe(document.getElementById('dtype').value);document.getElementById('mensalidadeInfo').textContent=v==null?'A definir':money(v)+' por mês'}
+const emDia=d=>valorMens(d)===0||d.mensalidade_paga_ate===mesAtual();
+function mensalidadeTexto(d){const v=valorMens(d);if(v==null)return 'Mensalidade: a definir';if(v===0)return 'Plano grátis • sem mensalidade';return 'Mensalidade: '+money(v)+' por mês • '+(emDia(d)?'paga em '+mesLabel(d.mensalidade_paga_ate):'em atraso')}
+function updateMensalidadeInfo(){const v=mensalidadeDe(document.getElementById('dtype').value);const sel=document.getElementById('dplano');if(sel)sel.value=String(v==null?0:v)}
 document.getElementById('dtype').addEventListener('change',updateMensalidadeInfo);
 updateMensalidadeInfo();
 /* ===== Senha do motorista: guardada no Supabase so como hash (SHA-256 com sal, varias rodadas) ===== */
@@ -307,7 +308,7 @@ if(!fotoUrl){btn.disabled=false;m.textContent='Não consegui enviar sua foto ago
 const docUrl=await enviarFotoMotorista(docFile,'documentos');
 if(!docUrl){btn.disabled=false;m.textContent='Não consegui enviar a foto do documento agora. Confira a internet e tente de novo.';m.classList.remove('hidden');return}
 const salt=novoSalt(),hash=hashSenha(senha,salt);
-const {data,error}=await sb.from('motoristas').insert({nome:name,telefone:phone,tipo_servico:type,veiculo:vehicle,placa:plate,cpf:cpf,pix:pix,ativo:false,mensalidade:mensalidadeDe(type),senha_hash:hash,senha_salt:salt,foto_url:fotoUrl,doc_url:docUrl}).select().single();
+const {data,error}=await sb.from('motoristas').insert({nome:name,telefone:phone,tipo_servico:type,veiculo:vehicle,placa:plate,cpf:cpf,pix:pix,ativo:false,mensalidade:Number(document.getElementById('dplano').value),senha_hash:hash,senha_salt:salt,foto_url:fotoUrl,doc_url:docUrl}).select().single();
 btn.disabled=false;
 if(error){m.textContent='Não consegui enviar o cadastro agora. Tente de novo em instantes.';m.classList.remove('hidden');return}
 localStorage.setItem('mu_driver_id',data.id);localStorage.setItem(LOGADO_KEY,'1');myDriver=data;db.drivers=[];localStorage.setItem(KEY,JSON.stringify(db));

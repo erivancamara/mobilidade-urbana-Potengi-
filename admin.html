@@ -98,6 +98,13 @@ main{max-width:960px;margin:0 auto;padding:16px 14px 90px}
 <p class="muted" style="font-size:12px">Carro e mototáxi: distância × valor por km. Lotação: R$ 10,00 por viagem, independente da distância. Rotas com preço fixo cadastrado usam o valor da rota.</p>
 </div>
 <div class="card">
+<h3>Planos mensais dos motoristas</h3>
+<div class="row"><div><div class="muted">Grátis</div><div class="price">R$ 0/mês</div></div></div>
+<div class="row"><div><div class="muted">Carro</div><div class="price">R$ 50/mês</div></div></div>
+<div class="row"><div><div class="muted">Moto</div><div class="price">R$ 30/mês</div></div></div>
+<p class="muted" style="font-size:12px">O motorista escolhe o plano no cadastro. O plano grátis não tem mensalidade e não bloqueia o motorista por atraso.</p>
+</div>
+<div class="card">
 <h3 id="routeFormTitle">Cadastrar preço fixo por rota</h3>
 <p class="muted" style="font-size:12px;margin:0 0 8px">As rotas cadastradas aqui aparecem para o passageiro escolher o destino na hora de solicitar a viagem, com o preço fixo.</p>
 <div class="grid">
@@ -179,9 +186,10 @@ const MENSALIDADE={Carro:50,'Mototáxi':30};
 const mensalidadeDe=t=>MENSALIDADE[t]||null;
 const mesAtual=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const mesLabel=m=>{if(!m)return '';const p=String(m).split('-');return p[1]+'/'+p[0]};
-const emDia=d=>d.mensalidade_paga_ate===mesAtual();
 const valorMens=d=>d.mensalidade!=null?Number(d.mensalidade):mensalidadeDe(d.tipo_servico);
-const mensLabel=d=>{const v=valorMens(d);return v==null?'a definir':money(v)+' por mês'};
+const emDia=d=>valorMens(d)===0||d.mensalidade_paga_ate===mesAtual();
+const planoGratis=d=>valorMens(d)===0;
+const mensLabel=d=>{const v=valorMens(d);return v==null?'a definir':v===0?'grátis (R$ 0)':money(v)+' por mês'};
 const gate=document.getElementById('gate'),admin=document.getElementById('admin');
 function openAdmin(){gate.classList.add('hidden');admin.classList.remove('hidden');loadAll();setTimeout(()=>{initMapaAdmin();if(mapaAdmin)mapaAdmin.invalidateSize();renderMapaMotoristas()},120)}
 if(sessionStorage.getItem('mu_admin_ok')==='1'){openAdmin()}
@@ -244,7 +252,7 @@ renderCupons();
 const pend=motoristas.filter(d=>!d.ativo),aprov=motoristas.filter(d=>d.ativo);
 document.getElementById('pendingDrivers').innerHTML=pend.map(d=>`<div class="item"><div class="row"><strong>${esc(d.nome)}</strong><span class="status">Pendente</span></div><small>${esc(d.tipo_servico||'')} • ${esc(d.telefone||'')} • ${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small><small>Chave Pix: <strong>${esc(d.pix||'não informada')}</strong></small><small>Mensalidade: ${mensLabel(d)}</small>${d.foto_url?`<img src="${esc(d.foto_url)}" alt="Foto do motorista" style="width:72px;height:72px;border-radius:50%;object-fit:cover;border:1px solid var(--line);margin:8px 0">`:'<small>Sem foto de perfil</small>'}${d.doc_url?`<a href="${esc(d.doc_url)}" target="_blank" rel="noopener"><img src="${esc(d.doc_url)}" alt="CRLV" style="width:100%;max-width:260px;border-radius:10px;border:1px solid var(--line);margin:6px 0"></a>`:'<small>Sem foto do CRLV</small>'}<button class="btn" style="margin-top:9px" onclick="approve('${d.id}')">Aprovar motorista</button></div>`).join('')||'<div class="empty">Nenhum cadastro pendente.</div>';
 document.getElementById('approvedTitle').textContent='Motoristas aprovados'+(aprov.length?' ('+aprov.length+')':'');
-document.getElementById('approvedDrivers').innerHTML=aprov.map(d=>{const pago=emDia(d);return `<div class="item"><div class="row"><div style="display:flex;align-items:center;gap:8px">${d.foto_url?`<img src="${esc(d.foto_url)}" alt="Foto do motorista" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:1px solid var(--line)">`:''}<strong>${esc(d.nome)}</strong></div><span class="status">${d.online?'Online':'Offline'} • ${pago?'Em dia':'Bloqueado'}</span></div><div class="drv"><div><span>Tipo</span><b>${esc(d.tipo_servico||'não informado')}</b></div><div><span>Telefone</span><b>${esc(d.telefone||'não informado')}</b></div><div><span>Chave Pix</span><b>${esc(d.pix||'não informada')}</b></div><div><span>Mensalidade</span><b>${mensLabel(d)}</b></div><div><span>Mês pago</span><b>${pago?mesLabel(d.mensalidade_paga_ate):'em atraso ('+mesLabel(mesAtual())+')'}</b></div><div><span>Status</span><b>${d.online?'Online (recebendo pedidos)':'Offline'}</b></div></div><small>${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small>${pago?`<button class="btn" style="margin-top:9px;background:#6b7280" onclick="marcarMensalidade('${d.id}',null)">Desmarcar pagamento</button>`:`<button class="btn" style="margin-top:9px" onclick="marcarMensalidade('${d.id}','${mesAtual()}')">Marcar mensalidade paga</button>`}</div>`}).join('')||'<div class="empty">Nenhum motorista aprovado.</div>';
+document.getElementById('approvedDrivers').innerHTML=aprov.map(d=>{const pago=emDia(d),gratis=planoGratis(d);return `<div class="item"><div class="row"><div style="display:flex;align-items:center;gap:8px">${d.foto_url?`<img src="${esc(d.foto_url)}" alt="Foto do motorista" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:1px solid var(--line)">`:''}<strong>${esc(d.nome)}</strong></div><span class="status">${d.online?'Online':'Offline'} • ${gratis?'Plano grátis':(pago?'Em dia':'Bloqueado')}</span></div><div class="drv"><div><span>Tipo</span><b>${esc(d.tipo_servico||'não informado')}</b></div><div><span>Telefone</span><b>${esc(d.telefone||'não informado')}</b></div><div><span>Chave Pix</span><b>${esc(d.pix||'não informada')}</b></div><div><span>Mensalidade</span><b>${mensLabel(d)}</b></div><div><span>Mês pago</span><b>${gratis?'não se aplica':(pago?mesLabel(d.mensalidade_paga_ate):'em atraso ('+mesLabel(mesAtual())+')')}</b></div><div><span>Status</span><b>${d.online?'Online (recebendo pedidos)':'Offline'}</b></div></div><small>${esc(d.veiculo||'Veículo não informado')} • ${esc(d.placa||'Sem placa')}</small>${gratis?'<small style="display:block;margin-top:8px;color:#1c654e;font-weight:700">Plano grátis: sem mensalidade a pagar.</small>':(pago?`<button class="btn" style="margin-top:9px;background:#6b7280" onclick="marcarMensalidade('${d.id}',null)">Desmarcar pagamento</button>`:`<button class="btn" style="margin-top:9px" onclick="marcarMensalidade('${d.id}','${mesAtual()}')">Marcar mensalidade paga</button>`)}</div>`}).join('')||'<div class="empty">Nenhum motorista aprovado.</div>';
 const totalMens=aprov.reduce((s,d)=>s+(valorMens(d)||0),0),recebido=aprov.filter(emDia).reduce((s,d)=>s+(valorMens(d)||0),0),bloq=aprov.filter(d=>!emDia(d)).length;
 document.getElementById('mensalidadeResumo').textContent=aprov.length?`Mensalidade de ${mesLabel(mesAtual())}: ${money(recebido)} recebido de ${money(totalMens)} • ${bloq} bloqueado(s)` : '';
 renderMapaMotoristas();
@@ -337,7 +345,7 @@ if(error){alert('Não consegui registrar o pagamento agora. Tente de novo.');ret
 if(d){
  const m=mes||mesAntes;
  if(m){await sb.from('financeiro').delete().eq('tipo','mensalidade').eq('motorista_id',id).eq('mes',m)}
- if(mes){
+ if(mes&&(valorMens(d)||0)>0){
   const v=valorMens(d)||0;
   const r=await sb.from('financeiro').insert({data:hojeISO(),tipo:'mensalidade',mes:mes,motorista_id:id,motorista_nome:d.nome,valor:v,descricao:'Mensalidade '+mesLabel(mes)});
   if(r.error)alert('A mensalidade foi marcada como paga, mas não consegui lançar no financeiro. Lance manualmente.');
@@ -396,7 +404,7 @@ function renderFinanceiro(){
  if(atual&&aprov.some(d=>String(d.id)===String(atual)))sel.value=atual;
  const elM=document.getElementById('finMens');
  elM.className=aprov.length?'':'empty';
- elM.innerHTML=aprov.length?aprov.map(d=>{const pago=d.mensalidade_paga_ate===mes;return `<div class="item"><div class="row"><div><strong>${esc(d.nome)}</strong><small class="muted">${esc(d.tipo_servico||'')} • ${mensLabel(d)}</small></div><span class="status" style="${pago?'background:#e3f5e9;color:#1c654e':''}">${pago?'Pago':'Pendente'}</span></div>${pago?`<button class="btn" style="margin-top:9px;background:#6b7280" onclick="marcarMensalidade('${d.id}',null)">Desfazer pagamento</button>`:`<button class="btn" style="margin-top:9px" onclick="marcarMensalidade('${d.id}','${mes}')">Registrar pagamento de ${mesLabel(mes)}</button>`}</div>`}).join(''):'<div class="empty">Nenhum motorista aprovado.</div>';
+ elM.innerHTML=aprov.length?aprov.map(d=>{const gratis=planoGratis(d),pago=d.mensalidade_paga_ate===mes;return `<div class="item"><div class="row"><div><strong>${esc(d.nome)}</strong><small class="muted">${esc(d.tipo_servico||'')} • ${mensLabel(d)}</small></div><span class="status" style="${gratis||pago?'background:#e3f5e9;color:#1c654e':''}">${gratis?'Grátis':(pago?'Pago':'Pendente')}</span></div>${gratis?'<small class="muted">Plano grátis: não há mensalidade a registrar.</small>':(pago?`<button class="btn" style="margin-top:9px;background:#6b7280" onclick="marcarMensalidade('${d.id}',null)">Desfazer pagamento</button>`:`<button class="btn" style="margin-top:9px" onclick="marcarMensalidade('${d.id}','${mes}')">Registrar pagamento de ${mesLabel(mes)}</button>`)}</div>`}).join(''):'<div class="empty">Nenhum motorista aprovado.</div>';
 }
 async function apagarLancamento(id){
  if(!confirm('Apagar este lançamento?'))return;
