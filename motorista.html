@@ -696,11 +696,10 @@ function carregarLugares(){ if(!_lugaresP){ _lugaresP=Promise.resolve(LUGARES_DA
 function addCamadaLugares(map){
  if(!map||!window.L)return;
  const grupo=L.layerGroup().addTo(map);
- let on=true; try{on=localStorage.getItem('mu_nomes')!=='0'}catch(e){}
- let dados=null,btn=null;
+ let dados=null;
  function desenhar(){
   grupo.clearLayers();
-  if(!on||!dados)return;
+  if(!dados)return;
   const z=map.getZoom();
   const maxLvl=z>=16?3:(z>=13?2:(z>=10?1:0));
   if(!maxLvl)return;
@@ -713,21 +712,6 @@ function addCamadaLugares(map){
    L.marker([it[1],it[2]],{icon:ic,interactive:false,keyboard:false}).addTo(grupo);
   }
  }
- function pintar(){ if(!btn)return; btn.style.color=on?'#0f3d2e':'#8a8f98'; btn.style.opacity=on?'1':'.7'; }
- function aplicar(v){ on=v; try{localStorage.setItem('mu_nomes',on?'1':'0')}catch(e){} pintar(); desenhar(); }
- const ctl=L.control({position:'topright'});
- ctl.onAdd=function(){
-  const d=L.DomUtil.create('div','ctl-txt');
-  btn=L.DomUtil.create('a','',d);
-  btn.href='#';btn.title='Mostrar ou esconder os nomes de sítios, ruas e comércios';
-  btn.textContent='🏷️ Nomes';
-  btn.style.cssText='width:auto;padding:0 6px;font-size:12px;font-weight:700;line-height:24px;text-decoration:none;background:transparent;border:none;box-shadow:none';
-  L.DomEvent.disableClickPropagation(d);
-  L.DomEvent.on(btn,'click',e=>{L.DomEvent.preventDefault(e);aplicar(!on)});
-  return d;
- };
- ctl.addTo(map);
- pintar();
  carregarLugares().then(d=>{dados=d;desenhar();});
  map.on('zoomend moveend',desenhar);
 }
