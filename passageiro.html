@@ -380,11 +380,13 @@ function addCamadaLugares(map){
   grupo.clearLayers();
   if(!on||!dados)return;
   const z=map.getZoom();
-  const maxLvl=z>=15?3:(z>=13?2:(z>=10?1:0));
+  const maxLvl=z>=16?3:(z>=13?2:(z>=10?1:0));
   if(!maxLvl)return;
+  const bb=map.getBounds().pad(0.05);
   for(let i=0;i<dados.length;i++){
    const it=dados[i];
    if(it[4]>maxLvl)continue;
+   if(!bb.contains([it[1],it[2]]))continue;
    const ic=L.divIcon({className:'',iconSize:[0,0],iconAnchor:[0,0],html:'<div class="lbl-lugar l'+it[4]+'">'+esc(it[0])+'</div>'});
    L.marker([it[1],it[2]],{icon:ic,interactive:false,keyboard:false}).addTo(grupo);
   }
@@ -405,7 +407,7 @@ function addCamadaLugares(map){
  ctl.addTo(map);
  pintar();
  carregarLugares().then(d=>{dados=d;desenhar();});
- map.on('zoomend',desenhar);
+ map.on('zoomend moveend',desenhar);
 }
 const SAT_KEY='mu_satelite';
 function addBotaoSatelite(map, osm){
